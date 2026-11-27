@@ -18,10 +18,10 @@ import re
 from pathlib import Path
 from dotenv import load_dotenv
 
-if hasattr(sys.stdout, "reconfigure"):
-    sys.stdout.reconfigure(encoding="utf-8")
-if hasattr(sys.stderr, "reconfigure"):
-    sys.stderr.reconfigure(encoding="utf-8")
+for _stream in (sys.stdout, sys.stderr):
+    _reconfigure = getattr(_stream, "reconfigure", None)
+    if callable(_reconfigure):
+        _reconfigure(encoding="utf-8")
 
 # Tìm và nạp file .env từ thư mục gốc
 ROOT_DIR = Path(__file__).resolve().parent.parent.parent
@@ -64,12 +64,13 @@ def clean_ai_text(text: str) -> str:
     return cleaned.strip()
 
 
-def generate_ai_response(prompt: str, system_instruction: str = "", response_mime_type: str = None) -> str:
+def generate_ai_response(prompt: str, system_instruction: str = "", response_mime_type: str | None = None, tools: list | None = None) -> str:
     """
     Gọi API Gemini để phân tích dữ liệu và đề xuất chiến lược kinh doanh.
     Có cơ chế tự động thử model dự phòng (Fallback) nếu model chính gặp lỗi (404/503/quá tải).
     """
     if is_ai_ready and client is not None:
+        from google.genai import types
         # Danh sách model theo thứ tự ưu tiên
         candidate_models = [GEMINI_MODEL]
         for fallback in ["gemini-3.5-flash", "gemini-3.1-flash-lite"]:
@@ -79,16 +80,20 @@ def generate_ai_response(prompt: str, system_instruction: str = "", response_mim
         last_error = None
         for model_name in candidate_models:
             try:
-                config = {}
-                if system_instruction:
-                    config["system_instruction"] = system_instruction
-                if response_mime_type:
-                    config["response_mime_type"] = response_mime_type
+                config_obj = (
+                    types.GenerateContentConfig(
+                        system_instruction=system_instruction or None,
+                        response_mime_type=response_mime_type,
+                        tools=tools,
+                    )
+                    if (system_instruction or response_mime_type or tools)
+                    else None
+                )
 
                 response = client.models.generate_content(
                     model=model_name,
                     contents=prompt,
-                    config=config if config else None
+                    config=config_obj,
                 )
                 if response and response.text:
                     return clean_ai_text(response.text)

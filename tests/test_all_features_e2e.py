@@ -30,6 +30,19 @@ class TestHealthAndStatic:
         assert res.status_code in (301, 302, 307, 308)
         assert "dashboard.html" in res.headers["location"]
 
+    def test_frontend_assets_disable_cache_and_expose_crud(self):
+        checks = {
+            "/frontend/orders/orders.html": "exportOrdersCsv",
+            "/frontend/products/products.html": "product-modal-title",
+            "/frontend/customers/customer-rfm.html": "openCustomerModal",
+            "/frontend/users/users.html": "openCreateUserModal",
+        }
+        for path, marker in checks.items():
+            res = client.get(path)
+            assert res.status_code == 200
+            assert "no-store" in res.headers.get("cache-control", "")
+            assert marker in res.text
+
 
 class TestAuthModule:
     def test_admin_login_success(self):
@@ -67,15 +80,36 @@ class TestAuthModule:
         assert len(res.json()["data"]) > 0
 
     def test_user_cannot_get_users_list(self):
-        c_user = get_auth_client("user@dacn.vn")
-        res = c_user.get("/api/auth/users")
+        c_sales = get_auth_client("sales@dacn.vn")
+        res = c_sales.get("/api/auth/users")
         assert res.status_code == 403
 
-    def test_update_user_role(self):
+    def test_admin_create_user_update_role_and_change_password(self):
+        import random
         c = get_auth_client("admin@dacn.vn")
-        res = c.put("/api/auth/users/5/role", json={"role": "user"})
-        assert res.status_code == 200
-        assert res.json()["success"] is True
+        email = f"e2e_staff_{random.randint(10000, 99999)}@dacn.vn"
+        res_create = c.post("/api/auth/users", json={
+            "fullName": "Nhân Viên Test E2E",
+            "email": email,
+            "password": "password123",
+            "role": "sales"
+        })
+        assert res_create.status_code == 200
+        created_id = res_create.json()["data"]["id"]
+
+        res_role = c.put(f"/api/auth/users/{created_id}/role", json={"role": "manager"})
+        assert res_role.status_code == 200
+        assert res_role.json()["success"] is True
+
+        c_new = get_auth_client(email, "password123")
+        res_cp = c_new.post("/api/auth/change-password", json={
+            "oldPassword": "password123",
+            "newPassword": "newpassword456"
+        })
+        assert res_cp.status_code == 200
+        # Đăng nhập lại bằng mật khẩu mới
+        c_new_after = get_auth_client(email, "newpassword456")
+        assert c_new_after.get("/api/auth/me").json()["data"]["role"] == "manager"
 
     def test_forgot_password_flow(self):
         res = client.post("/api/auth/forgot-password", json={"email": "admin@dacn.vn"})
@@ -160,17 +194,85 @@ class TestDashboardAndRevenueModule:
             "channel": "Shopee",
             "customerId": 1,
             "paymentMethod": "Chuyển khoản QR",
+            "discountAmount": 10000,
             "items": [{"productName": "Sản phẩm Tùy biến E2E", "quantity": 2, "unitPrice": 150000}]
         }
         res = self.admin.post("/api/revenue/orders", json=payload)
         assert res.status_code == 200
+        data = res.json()["data"]
         assert res.json()["success"] is True
+        assert data["net_amount"] == 290000
+
+    def test_revenue_forecast(self):
+        res = self.admin.get("/api/revenue/forecast?history_days=90&forecast_days=14")
+        assert res.status_code == 200
+        data = res.json()["data"]
+        assert "forecast" in data
+        assert "summary" in data
+        assert len(data["forecast"]) in (0, 14)
+
+    def test_order_detail_and_status_rollback(self):
+        # Lấy tồn kho sản phẩm #1 trước khi đặt
+        prods = self.admin.get("/api/products/").json()["data"]
+        prod1 = next(p for p in prods if p["id"] == 1)
+        stock_before = prod1["stock_quantity"]
+
+        res_create = self.admin.post("/api/revenue/orders", json={
+            "channel": "Website",
+            "customerId": 1,
+            "paymentMethod": "COD",
+            "discountAmount": 5000,
+            "items": [{"productId": 1, "quantity": 2, "unitPrice": prod1["selling_price"]}]
+        })
+        assert res_create.status_code == 200
+        order_id = res_create.json()["data"]["order_id"]
+
+        res_detail = self.admin.get(f"/api/revenue/orders/{order_id}")
+        assert res_detail.status_code == 200
+        assert len(res_detail.json()["data"]["items"]) == 1
+        assert res_detail.json()["data"]["discount_amount"] == 5000
+
+        # Hủy đơn -> hoàn lại tồn kho
+        res_cancel = self.admin.patch(f"/api/revenue/orders/{order_id}/status", json={"status": "cancelled"})
+        assert res_cancel.status_code == 200
+
+        prods_after = self.admin.get("/api/products/").json()["data"]
+        prod1_after = next(p for p in prods_after if p["id"] == 1)
+        assert prod1_after["stock_quantity"] == stock_before
+
+    def test_customer_crud(self):
+        import random
+        res_list = self.admin.get("/api/revenue/customers")
+        assert res_list.status_code == 200
+        assert isinstance(res_list.json()["data"], list)
+
+        email = f"cust_e2e_{random.randint(10000, 99999)}@example.com"
+        res_add = self.admin.post("/api/revenue/customers", json={
+            "name": "Khách Hàng E2E",
+            "email": email,
+            "phone": "0909998888",
+            "city": "Đà Nẵng"
+        })
+        assert res_add.status_code == 200
+        cust_id = res_add.json()["data"]["id"]
+
+        res_upd = self.admin.put(f"/api/revenue/customers/{cust_id}", json={
+            "name": "Khách Hàng E2E Updated",
+            "email": email,
+            "phone": "0909998889",
+            "city": "Hà Nội"
+        })
+        assert res_upd.status_code == 200
 
 
 class TestProductsModule:
     @pytest.fixture(autouse=True)
     def setup(self):
         self.admin = get_auth_client("admin@dacn.vn")
+
+    def test_products_require_auth(self):
+        c_anon = TestClient(app)
+        assert c_anon.get("/api/products/").status_code == 401
 
     def test_get_products(self):
         res = self.admin.get("/api/products/")
@@ -182,7 +284,7 @@ class TestProductsModule:
         assert res.status_code == 200
         assert len(res.json()["data"]) > 0
 
-    def test_create_product(self):
+    def test_create_update_and_delete_product(self):
         import random
         sku = f"SKU-E2E-{random.randint(10000, 99999)}"
         payload = {
@@ -196,15 +298,29 @@ class TestProductsModule:
         res = self.admin.post("/api/products/", json=payload)
         assert res.status_code == 200
         assert res.json()["success"] is True
+        prod_id = res.json()["id"]
+
+        res_upd = self.admin.put(f"/api/products/{prod_id}", json={
+            "name": "Sản phẩm E2E Đã Sửa",
+            "categoryId": 1,
+            "costPrice": 55000,
+            "sellingPrice": 135000,
+            "stockQuantity": 95,
+            "isActive": 1
+        })
+        assert res_upd.status_code == 200
+
+        res_del = self.admin.delete(f"/api/products/{prod_id}")
+        assert res_del.status_code == 200
 
     def test_get_custom_prices(self):
         res = self.admin.get("/api/products/custom-prices")
         assert res.status_code == 200
 
     def test_set_and_delete_custom_price(self):
-        # Thiết lập giá riêng
+        # Thiết lập giá riêng cho sales@dacn.vn (id=3 trong cả seed.py và DB chuẩn)
         res = self.admin.post("/api/products/custom-price", json={
-            "userId": 5,
+            "userId": 3,
             "productId": 1,
             "customPrice": 220000,
             "note": "Giá sỉ đại lý E2E"
@@ -215,7 +331,7 @@ class TestProductsModule:
         # Tìm ID của giá riêng vừa tạo để xóa
         res_list = self.admin.get("/api/products/custom-prices")
         assert res_list.status_code == 200
-        matching = [item for item in res_list.json()["data"] if item["user_id"] == 5 and item["product_id"] == 1]
+        matching = [item for item in res_list.json()["data"] if item["user_id"] == 3 and item["product_id"] == 1]
         assert len(matching) > 0
         price_id = matching[0]["id"]
 
@@ -304,6 +420,34 @@ class TestAIAndPlannerModule:
     def test_marketing_history(self):
         res = self.admin.get("/api/ai/marketing-history")
         assert res.status_code == 200
+
+    def test_copilot_requires_auth(self):
+        c_anon = TestClient(app)
+        res = c_anon.post("/api/ai/copilot", json={"message": "Doanh thu hôm nay?"})
+        assert res.status_code == 401
+
+    def test_copilot_tools_hide_cost_for_sales(self, monkeypatch):
+        from backend.modules.ai import gemini_service
+        captured = {}
+
+        def fake_generate(prompt, system_instruction="", response_mime_type=None, tools=None):
+            captured["tools"] = tools or []
+            for fn in captured["tools"]:
+                if fn.__name__ == "tool_get_products_and_inventory":
+                    captured["prod_result"] = fn()
+                elif fn.__name__ == "tool_get_rfm_summary":
+                    captured["rfm_result"] = fn()
+            return "Đã tra cứu số liệu."
+
+        monkeypatch.setattr(gemini_service, "generate_ai_response", fake_generate)
+        c_sales = get_auth_client("sales@dacn.vn")
+        res = c_sales.post("/api/ai/copilot", json={"message": "Sản phẩm bán chạy?"})
+        assert res.status_code == 200
+        assert len(captured.get("tools", [])) == 4
+        for p in captured["prod_result"]["top_products"]:
+            assert "cost_price" not in p
+            assert "total_profit" not in p
+        assert "error" in captured["rfm_result"]
 
 
 class TestAuditModule:

@@ -206,6 +206,13 @@ function showConfirmModal({
   });
 }
 
+// Chống XSS khi ghép chuỗi vào innerHTML trên các trang dùng chung api.js
+function escapeHtml(value) {
+  return String(value ?? '').replace(/[&<>"']/g, ch => ({
+    '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+  }[ch]));
+}
+
 // Định dạng tiền tệ VND
 function formatVND(number) {
   if (isNaN(number) || number === null) return '0 ₫';
@@ -338,6 +345,82 @@ function renderSidebarUser() {
       });
     }
   }
+
+  // Gắn nút Đổi Mật Khẩu gọn ngay cạnh nút Đăng xuất trong sidebar-footer dùng chung
+  const footer = document.querySelector('.sidebar-footer');
+  if (footer && !document.getElementById('btn-open-change-password')) {
+    const btnPwd = document.createElement('button');
+    btnPwd.id = 'btn-open-change-password';
+    btnPwd.type = 'button';
+    btnPwd.className = 'btn-logout';
+    btnPwd.title = 'Đổi mật khẩu';
+    btnPwd.style.marginRight = '6px';
+    btnPwd.innerHTML = '<i class="fa-solid fa-key"></i>';
+    btnPwd.addEventListener('click', openChangePasswordModal);
+    const logoutBtn = footer.querySelector('button[onclick*="logout"]');
+    if (logoutBtn) footer.insertBefore(btnPwd, logoutBtn);
+    else footer.appendChild(btnPwd);
+  }
+}
+
+function openChangePasswordModal() {
+  document.getElementById('change-password-modal-wrapper')?.remove();
+  const overlay = document.createElement('div');
+  overlay.id = 'change-password-modal-wrapper';
+  overlay.style.cssText = 'position:fixed;inset:0;background:rgba(15,23,42,0.55);backdrop-filter:blur(2px);z-index:10000;display:flex;align-items:center;justify-content:center;padding:16px;';
+  overlay.innerHTML = `
+    <div class="glass-card" style="width:100%;max-width:420px;padding:24px;background:#fff;border:1px solid #e2e8f0;border-radius:12px;">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:16px;">
+        <h3 style="margin:0;font-size:17px;color:#0f172a;"><i class="fa-solid fa-key" style="color:#2563eb;margin-right:8px;"></i>Đổi Mật Khẩu</h3>
+        <button type="button" id="cp-close-btn" style="background:none;border:none;font-size:18px;cursor:pointer;color:#64748b;"><i class="fa-solid fa-xmark"></i></button>
+      </div>
+      <form id="cp-form">
+        <div style="margin-bottom:12px;">
+          <label style="display:block;font-size:12.5px;color:#334155;margin-bottom:4px;">Mật khẩu hiện tại</label>
+          <input id="cp-old" type="password" required style="width:100%;padding:9px 10px;border:1px solid #cbd5e1;border-radius:6px;">
+        </div>
+        <div style="margin-bottom:12px;">
+          <label style="display:block;font-size:12.5px;color:#334155;margin-bottom:4px;">Mật khẩu mới (ít nhất 6 ký tự)</label>
+          <input id="cp-new" type="password" required minlength="6" style="width:100%;padding:9px 10px;border:1px solid #cbd5e1;border-radius:6px;">
+        </div>
+        <div style="margin-bottom:18px;">
+          <label style="display:block;font-size:12.5px;color:#334155;margin-bottom:4px;">Xác nhận mật khẩu mới</label>
+          <input id="cp-confirm" type="password" required minlength="6" style="width:100%;padding:9px 10px;border:1px solid #cbd5e1;border-radius:6px;">
+        </div>
+        <div style="display:flex;justify-content:flex-end;gap:10px;">
+          <button type="button" id="cp-cancel-btn" class="btn btn-secondary">Hủy</button>
+          <button type="submit" class="btn btn-primary">Cập Nhật</button>
+        </div>
+      </form>
+    </div>
+  `;
+  document.body.appendChild(overlay);
+  const close = () => overlay.remove();
+  overlay.querySelector('#cp-close-btn').addEventListener('click', close);
+  overlay.querySelector('#cp-cancel-btn').addEventListener('click', close);
+  overlay.addEventListener('click', (e) => { if (e.target === overlay) close(); });
+  overlay.querySelector('#cp-form').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const oldPassword = document.getElementById('cp-old').value;
+    const newPassword = document.getElementById('cp-new').value;
+    const confirm = document.getElementById('cp-confirm').value;
+    if (newPassword !== confirm) {
+      showToast('Mật khẩu xác nhận không trùng khớp!', 'warning');
+      return;
+    }
+    try {
+      const res = await apiRequest('/api/auth/change-password', {
+        method: 'POST',
+        body: JSON.stringify({ oldPassword, newPassword })
+      });
+      if (res.success) {
+        showToast(res.message || 'Đổi mật khẩu thành công!', 'success');
+        close();
+      }
+    } catch (err) {
+      showToast(err.message || 'Không thể đổi mật khẩu', 'error');
+    }
+  });
 }
 
 document.addEventListener('DOMContentLoaded', () => {

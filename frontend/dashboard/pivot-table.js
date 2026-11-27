@@ -382,8 +382,8 @@ function escapeHtml(text) {
 
 function formatMarkdownToHtml(md) {
   if (!md) return '';
-  // Convert headers
-  let html = md.replace(/^### (.*$)/gim, '<h4 style="margin:16px 0 6px 0; color:#0f172a; font-size:15px; font-weight:700;">$1</h4>');
+  // Escape HTML trước khi chuyển Markdown sang HTML để chặn XSS
+  let html = escapeHtml(md).replace(/^### (.*$)/gim, '<h4 style="margin:16px 0 6px 0; color:#0f172a; font-size:15px; font-weight:700;">$1</h4>');
   html = html.replace(/^## (.*$)/gim, '<h3 style="margin:18px 0 8px 0; color:#0f172a; font-size:16px; font-weight:800;">$1</h3>');
   html = html.replace(/^# (.*$)/gim, '<h2 style="margin:20px 0 10px 0; color:#0f172a; font-size:18px; font-weight:800;">$1</h2>');
   

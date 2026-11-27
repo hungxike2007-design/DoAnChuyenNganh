@@ -183,5 +183,5 @@ def test_orders_endpoint_does_not_send_unused_mssql_limit_parameter(monkeypatch)
     )
 
     assert result == {"success": True, "data": []}
-    assert "FETCH NEXT 10 ROWS ONLY" in conn.fake_cursor.query
+    assert conn.fake_cursor.query is not None and "FETCH NEXT 10 ROWS ONLY" in conn.fake_cursor.query
     assert conn.fake_cursor.params == ()

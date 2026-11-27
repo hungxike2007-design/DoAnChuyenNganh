@@ -14,35 +14,18 @@ import sys
 from pathlib import Path
 
 # Thiết lập UTF-8 chống lỗi font và emoji trên Windows console (cp1258/cp437)
-if hasattr(sys.stdout, "reconfigure"):
-    sys.stdout.reconfigure(encoding="utf-8")
-if hasattr(sys.stderr, "reconfigure"):
-    sys.stderr.reconfigure(encoding="utf-8")
+for _stream in (sys.stdout, sys.stderr):
+    _reconfigure = getattr(_stream, "reconfigure", None)
+    if callable(_reconfigure):
+        _reconfigure(encoding="utf-8")
 
 # Đảm bảo đường dẫn gốc nằm trong sys.path
 BASE_DIR = Path(__file__).resolve().parent
 if str(BASE_DIR) not in sys.path:
     sys.path.insert(0, str(BASE_DIR))
 
-# Nạp ứng dụng FastAPI từ backend.main
-from backend.main import app
-
-
-def free_port(port: int):
-    """Tự động giải phóng cổng nếu có tiến trình cũ đang chiếm giữ trên Windows."""
-    try:
-        import subprocess
-        out = subprocess.check_output(f'netstat -ano | findstr :{port}', shell=True, text=True, stderr=subprocess.DEVNULL)
-        current_pid = os.getpid()
-        for line in out.strip().splitlines():
-            parts = line.split()
-            if len(parts) >= 5 and "LISTENING" in parts:
-                pid = int(parts[-1])
-                if pid != current_pid and pid > 0:
-                    subprocess.call(f'taskkill /PID {pid} /F', shell=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-                    print(f"🧹 [System] Đã tự động giải phóng cổng {port} (tiến trình cũ PID: {pid})")
-    except Exception:
-        pass
+# Nạp ứng dụng FastAPI và tiện ích giải phóng cổng từ backend.main
+from backend.main import app, free_port
 
 
 if __name__ == "__main__":

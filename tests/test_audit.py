@@ -24,5 +24,6 @@ def test_audit_log_persists_and_filters(monkeypatch, tmp_path):
     assert len(logs) == 1
     assert logs[0]["user_agent"] == "pytest"
     detail = audit_service.AuditService.get_audit_log_detail(logs[0]["id"])
+    assert detail is not None
     assert detail["old_value"] == '{"price": 250000}'
     assert detail["new_value"] == '{"price": 210000}'

@@ -19,7 +19,7 @@ import csv
 import random
 import unicodedata
 from datetime import datetime
-from typing import List, Dict, Any, Optional
+from typing import List, Dict, Any, Optional, Mapping
 import pandas as pd
 from backend.config.db import get_db_connection, DB_TYPE
 
@@ -45,6 +45,29 @@ def strip_accents_and_normalize(text: str) -> str:
     text = re.sub(r'[^a-zA-Z0-9]', '_', text.lower())
     text = re.sub(r'_+', '_', text).strip('_')
     return text
+
+
+def _get_cell(row_dict: Mapping[Any, Any], col_map: Dict[str, str], key: str) -> Any:
+    col = col_map.get(key)
+    if col is None:
+        return None
+    val: Any = row_dict.get(col)
+    return val if val is not None and pd.notna(val) else None
+
+
+def _cell_str(row_dict: Mapping[Any, Any], col_map: Dict[str, str], key: str, default: str) -> str:
+    val = _get_cell(row_dict, col_map, key)
+    return str(val).strip() if val is not None else default
+
+
+def _cell_float(row_dict: Mapping[Any, Any], col_map: Dict[str, str], key: str) -> Optional[float]:
+    val = _get_cell(row_dict, col_map, key)
+    if val is None:
+        return None
+    try:
+        return float(val)
+    except Exception:
+        return None
 
 
 class ImportService:
@@ -212,11 +235,12 @@ class ImportService:
 
             for _, row in df.iterrows():
                 row_idx += 1
-                raw_code = str(row[col_map["order_code"]]).strip() if "order_code" in col_map and pd.notna(row[col_map["order_code"]]) else f"IMP-{datetime.now().strftime('%Y%m%d%H%M')}-{random.randint(100, 999)}"
+                row_dict = row.to_dict()
+                raw_code = _cell_str(row_dict, col_map, "order_code", f"IMP-{datetime.now().strftime('%Y%m%d%H%M')}-{random.randint(100, 999)}")
                 if not raw_code:
                     raw_code = f"IMP-ORD-{row_idx:04d}"
 
-                raw_channel = str(row[col_map["channel"]]).strip() if "channel" in col_map and pd.notna(row[col_map["channel"]]) else "Shopee"
+                raw_channel = _cell_str(row_dict, col_map, "channel", "Shopee")
                 # Chuẩn hóa tên kênh
                 norm_chan = raw_channel.lower()
                 if "shopee" in norm_chan:
@@ -228,48 +252,41 @@ class ImportService:
                 else:
                     channel = "Cửa hàng trực tiếp"
 
-                cust_name = str(row[col_map["customer_name"]]).strip() if "customer_name" in col_map and pd.notna(row[col_map["customer_name"]]) else "Khách vãng lai"
-                cust_phone = str(row[col_map["customer_phone"]]).strip() if "customer_phone" in col_map and pd.notna(row[col_map["customer_phone"]]) else ""
-                prod_name = str(row[col_map["product_name"]]).strip() if "product_name" in col_map and pd.notna(row[col_map["product_name"]]) else "Sản phẩm bán lẻ"
-                sku_val = str(row[col_map["sku"]]).strip() if "sku" in col_map and pd.notna(row[col_map["sku"]]) else f"SKU-{random.randint(1000, 9999)}"
+                cust_name = _cell_str(row_dict, col_map, "customer_name", "Khách vãng lai")
+                cust_phone = _cell_str(row_dict, col_map, "customer_phone", "")
+                prod_name = _cell_str(row_dict, col_map, "product_name", "Sản phẩm bán lẻ")
+                sku_val = _cell_str(row_dict, col_map, "sku", f"SKU-{random.randint(1000, 9999)}")
 
-                try:
-                    qty = int(float(row[col_map["quantity"]])) if "quantity" in col_map and pd.notna(row[col_map["quantity"]]) else 1
-                    qty = max(1, qty)
-                except Exception:
-                    qty = 1
+                qty_num = _cell_float(row_dict, col_map, "quantity")
+                qty = max(1, int(qty_num)) if qty_num is not None else 1
 
-                try:
-                    if "unit_price" in col_map and pd.notna(row[col_map["unit_price"]]):
-                        u_price = float(row[col_map["unit_price"]])
-                    elif "total_price" in col_map and pd.notna(row[col_map["total_price"]]):
-                        tot_val = float(row[col_map["total_price"]])
-                        u_price = tot_val / qty if qty > 0 else tot_val
+                if _get_cell(row_dict, col_map, "unit_price") is not None:
+                    u_num = _cell_float(row_dict, col_map, "unit_price")
+                    u_price = max(0.0, u_num) if u_num is not None else 250000.0
+                else:
+                    tot_num = _cell_float(row_dict, col_map, "total_price")
+                    if tot_num is not None:
+                        u_price = max(0.0, tot_num / qty if qty > 0 else tot_num)
                     else:
                         u_price = 250000.0
-                    u_price = max(0.0, u_price)
-                except Exception:
-                    u_price = 250000.0
 
-                try:
-                    disc = float(row[col_map["discount"]]) if "discount" in col_map and pd.notna(row[col_map["discount"]]) else 0.0
-                    disc = max(0.0, disc)
-                except Exception:
-                    disc = 0.0
+                disc_num = _cell_float(row_dict, col_map, "discount")
+                disc = max(0.0, disc_num) if disc_num is not None else 0.0
 
-                raw_date = row[col_map["order_date"]] if "order_date" in col_map and pd.notna(row[col_map["order_date"]]) else datetime.now()
-                if isinstance(raw_date, str):
+                raw_date = _get_cell(row_dict, col_map, "order_date")
+                if raw_date is None:
+                    order_date_val = datetime.now()
+                elif isinstance(raw_date, str):
                     try:
                         order_date_val = pd.to_datetime(raw_date).to_pydatetime()
                     except Exception:
                         order_date_val = datetime.now()
-                elif hasattr(raw_date, "to_pydatetime"):
-                    order_date_val = raw_date.to_pydatetime()
                 else:
-                    order_date_val = datetime.now()
+                    to_py = getattr(raw_date, "to_pydatetime", None)
+                    order_date_val = to_py() if callable(to_py) else datetime.now()
 
-                pay_method = str(row[col_map["payment_method"]]).strip() if "payment_method" in col_map and pd.notna(row[col_map["payment_method"]]) else "COD"
-                status_val = str(row[col_map["status"]]).strip().lower() if "status" in col_map and pd.notna(row[col_map["status"]]) else "completed"
+                pay_method = _cell_str(row_dict, col_map, "payment_method", "COD")
+                status_val = _cell_str(row_dict, col_map, "status", "completed").lower()
                 if status_val not in ["completed", "shipping", "processing", "cancelled", "refunded"]:
                     status_val = "completed"
 
@@ -538,29 +555,14 @@ class ImportService:
 
             for _, row in df.iterrows():
                 row_idx += 1
-                sku_val = str(row[col_map["sku"]]).strip().upper() if "sku" in col_map and pd.notna(row[col_map["sku"]]) else f"SKU-{row_idx:04d}"
-
-                if "name" in col_map and pd.notna(row[col_map["name"]]):
-                    name_val = str(row[col_map["name"]]).strip()
-                else:
-                    name_val = f"Sản phẩm {sku_val}"
-
-                cat_name_raw = str(row[col_map["category"]]).strip() if "category" in col_map and pd.notna(row[col_map["category"]]) else ""
+                row_dict = row.to_dict()
+                sku_val = _cell_str(row_dict, col_map, "sku", f"SKU-{row_idx:04d}").upper()
+                name_val = _cell_str(row_dict, col_map, "name", f"Sản phẩm {sku_val}")
+                cat_name_raw = _cell_str(row_dict, col_map, "category", "")
                 cat_id = categories.get(strip_accents_and_normalize(cat_name_raw), default_cat_id)
 
-                s_price = None
-                if "selling_price" in col_map and pd.notna(row[col_map["selling_price"]]):
-                    try:
-                        s_price = float(row[col_map["selling_price"]])
-                    except Exception:
-                        s_price = None
-
-                c_price = None
-                if "cost_price" in col_map and pd.notna(row[col_map["cost_price"]]):
-                    try:
-                        c_price = float(row[col_map["cost_price"]])
-                    except Exception:
-                        c_price = None
+                s_price = _cell_float(row_dict, col_map, "selling_price")
+                c_price = _cell_float(row_dict, col_map, "cost_price")
 
                 # Tự bù giá bán và giá vốn nếu một trong hai bị thiếu
                 if s_price is None and c_price is not None:
@@ -571,10 +573,8 @@ class ImportService:
                     s_price = 250000.0
                     c_price = 150000.0
 
-                try:
-                    stock_val = int(float(row[col_map["stock_quantity"]])) if "stock_quantity" in col_map and pd.notna(row[col_map["stock_quantity"]]) else 50
-                except Exception:
-                    stock_val = 50
+                stock_num = _cell_float(row_dict, col_map, "stock_quantity")
+                stock_val = int(stock_num) if stock_num is not None else 50
 
                 if sku_val in existing_skus:
                     # Cập nhật sản phẩm

@@ -49,11 +49,11 @@ function renderUsersTable(users) {
         <td>
           <div style="display:flex; align-items:center; gap:10px;">
             <div style="width:34px; height:34px; border-radius:50%; background:${rc.bg}; color:${rc.color}; display:flex; align-items:center; justify-content:center; font-weight:700; border:1px solid ${rc.border};">
-              ${(u.full_name || 'U').charAt(0).toUpperCase()}
+              ${escapeHtml((u.full_name || 'U').charAt(0).toUpperCase())}
             </div>
             <div>
-              <div style="font-weight:700; color:var(--text-primary);">${u.full_name}</div>
-              <small style="color:var(--text-muted);">${u.email}</small>
+              <div style="font-weight:700; color:var(--text-primary);">${escapeHtml(u.full_name)}</div>
+              <small style="color:var(--text-muted);">${escapeHtml(u.email)}</small>
             </div>
           </div>
         </td>
@@ -175,4 +175,37 @@ async function openAuditDetail(id) {
 
 function closeAuditDetail() {
   document.getElementById('audit-detail-modal').style.display = 'none';
+}
+
+function openCreateUserModal() {
+  ['new-user-name', 'new-user-email', 'new-user-password'].forEach(id => {
+    const el = document.getElementById(id);
+    if (el) el.value = '';
+  });
+  document.getElementById('new-user-role').value = 'sales';
+  document.getElementById('create-user-modal').style.display = 'flex';
+}
+
+function closeCreateUserModal() {
+  document.getElementById('create-user-modal').style.display = 'none';
+}
+
+async function handleCreateUser() {
+  const fullName = document.getElementById('new-user-name').value.trim();
+  const email = document.getElementById('new-user-email').value.trim();
+  const password = document.getElementById('new-user-password').value;
+  const role = document.getElementById('new-user-role').value;
+  try {
+    const res = await apiRequest('/api/auth/users', {
+      method: 'POST',
+      body: JSON.stringify({ fullName, email, password, role })
+    });
+    if (res.success) {
+      showToast(res.message, 'success');
+      closeCreateUserModal();
+      await loadUsersList();
+    }
+  } catch (err) {
+    showToast('Lỗi tạo tài khoản: ' + err.message, 'error');
+  }
 }

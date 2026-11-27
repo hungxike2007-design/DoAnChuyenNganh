@@ -100,7 +100,7 @@ class PivotService:
         date_limit = (datetime.now() - timedelta(days=days)).strftime("%Y-%m-%d %H:%M:%S")
 
         where_clauses = ["o.order_date >= ?"]
-        params = [date_limit]
+        params: list[Any] = [date_limit]
 
         if status and status.lower() != "all":
             where_clauses.append("o.status = ?")

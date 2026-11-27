@@ -35,11 +35,12 @@ async def import_orders(
         if len(contents) == 0:
             raise HTTPException(status_code=400, detail="File tải lên hoàn toàn rỗng!")
 
-        result = ImportService.import_orders_from_file(contents, file.filename, user_id=user_id)
+        file_name = file.filename or ""
+        result = ImportService.import_orders_from_file(contents, file_name, user_id=user_id)
         if result.get("success"):
             from backend.modules.audit.audit_service import AuditService
-            AuditService.record_audit("IMPORT_EXCEL", "orders", file.filename, user_id, user.get("email"), user.get("role"),
-                new_value={"filename": file.filename, "imported_orders_count": result.get("imported_orders_count", 0),
+            AuditService.record_audit("IMPORT_EXCEL", "orders", file_name, user_id, str(user.get("email") or ""), str(user.get("role") or ""),
+                new_value={"filename": file_name, "imported_orders_count": result.get("imported_orders_count", 0),
                            "updated_orders_count": result.get("updated_orders_count", 0), "imported_items_count": result.get("imported_items_count", 0)},
                 ip_address=request.client.host if request and request.client else "",
                 user_agent=request.headers.get("user-agent", "") if request else "")
@@ -69,11 +70,12 @@ async def import_products(
         if len(contents) == 0:
             raise HTTPException(status_code=400, detail="File tải lên hoàn toàn rỗng!")
 
-        result = ImportService.import_products_from_file(contents, file.filename, user_id=user_id)
+        file_name = file.filename or ""
+        result = ImportService.import_products_from_file(contents, file_name, user_id=user_id)
         if result.get("success"):
             from backend.modules.audit.audit_service import AuditService
-            AuditService.record_audit("IMPORT_EXCEL", "products", file.filename, user_id, user.get("email"), user.get("role"),
-                new_value={"filename": file.filename, "created_count": result.get("created_count", 0),
+            AuditService.record_audit("IMPORT_EXCEL", "products", file_name, user_id, str(user.get("email") or ""), str(user.get("role") or ""),
+                new_value={"filename": file_name, "created_count": result.get("created_count", 0),
                            "updated_count": result.get("updated_count", 0)},
                 ip_address=request.client.host if request and request.client else "",
                 user_agent=request.headers.get("user-agent", "") if request else "")

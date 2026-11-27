@@ -90,7 +90,7 @@ def _auth_cookie_settings():
 @router.post("/register")
 def register(req: RegisterRequest, response: Response):
     try:
-        result = AuthService.register_user(req.fullName, req.email, req.password, req.role)
+        result = AuthService.register_user(req.fullName, req.email, req.password, req.role or "user")
         response.set_cookie(value=result["token"], **_auth_cookie_settings())
         return {
             "success": True,
@@ -182,6 +182,50 @@ class UpdateRoleRequest(BaseModel):
     role: str
 
 
+class AdminCreateUserRequest(BaseModel):
+    fullName: str
+    email: str
+    password: str
+    role: str = "sales"
+
+
+class ChangePasswordRequest(BaseModel):
+    oldPassword: str
+    newPassword: str
+
+
+@router.post("/change-password")
+def change_password(req: ChangePasswordRequest, user: dict = Depends(get_current_user)):
+    """Người dùng đang đăng nhập tự đổi mật khẩu của chính mình."""
+    try:
+        AuthService.change_password(int(user["sub"]), req.oldPassword, req.newPassword)
+        return {"success": True, "message": "Đổi mật khẩu thành công!"}
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail=str(e))
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"Lỗi hệ thống: {str(e)}")
+
+
+@router.post("/users")
+def admin_create_user(req: AdminCreateUserRequest, request: Request, admin: dict = Depends(require_roles("admin"))):
+    """Admin tạo tài khoản nhân viên/quản lý nội bộ với vai trò chỉ định."""
+    try:
+        created = AuthService.create_user_by_admin(req.fullName, req.email, req.password, req.role)
+        from backend.modules.audit.audit_service import AuditService
+        AuditService.record_audit(
+            "CREATE_USER", "users", str(created["id"]), int(admin["sub"]),
+            admin.get("email", ""), admin.get("role", ""),
+            None, {"email": created["email"], "role": created["role"]},
+            request.client.host if request and request.client else "",
+            request.headers.get("user-agent", "") if request else ""
+        )
+        return {"success": True, "message": f"Đã tạo tài khoản {created['email']} ({created['role']})!", "data": created}
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail=str(e))
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"Lỗi hệ thống: {str(e)}")
+
+
 @router.get("/users")
 def get_all_users(admin: dict = Depends(require_roles("admin"))):
     """Admin lấy danh sách toàn bộ người dùng và vai trò."""
@@ -226,7 +270,7 @@ def update_user_role(user_id: int, req: UpdateRoleRequest, request: Request, adm
     conn.commit()
     conn.close()
     from backend.modules.audit.audit_service import AuditService
-    AuditService.record_audit("CHANGE_ROLE", "users", str(user_id), int(admin["sub"]), admin.get("email"), admin.get("role"),
+    AuditService.record_audit("CHANGE_ROLE", "users", str(user_id), int(admin["sub"]), str(admin.get("email") or ""), str(admin.get("role") or ""),
         {"role": target["role"]}, {"role": req.role}, request.client.host if request.client else "", request.headers.get("user-agent", ""))
     return {"success": True, "message": f"Đã cập nhật vai trò của tài khoản thành '{req.role}'!"}
 

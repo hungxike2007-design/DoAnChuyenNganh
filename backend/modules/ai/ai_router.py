@@ -91,25 +91,26 @@ def get_revenue_plan(req: RevenuePlanRequest, user: dict = Depends(require_roles
 
 
 @router.post("/copilot")
-def chat_with_copilot(req: CopilotChatRequest, user: Optional[dict] = Depends(get_optional_user)):
+def chat_with_copilot(req: CopilotChatRequest, user: dict = Depends(get_current_user)):
     try:
         if not req.message.strip():
             raise HTTPException(status_code=400, detail="Vui lòng nhập nội dung câu hỏi.")
-        
-        chat_user_id = None
-        analytics_user_id = None
-        if user and "sub" in user:
-            chat_user_id = int(user["sub"])
-            # Admin phân tích số liệu toàn hệ thống (None), Sales phân tích số liệu của riêng họ
-            analytics_user_id = None if user.get("role") == "admin" else chat_user_id
+
+        chat_user_id = int(user["sub"])
+        user_role = (user.get("role") or "user").lower()
+        # Admin phân tích số liệu toàn hệ thống (None), các vai trò khác phân tích phạm vi tài khoản của họ
+        analytics_user_id = None if user_role == "admin" else chat_user_id
 
         result = GeminiService.chat_copilot(
             user_query=req.message,
             history=req.history,
             analytics_user_id=analytics_user_id,
-            chat_user_id=chat_user_id
+            chat_user_id=chat_user_id,
+            user_role=user_role
         )
         return {"success": True, "data": result}
+    except HTTPException:
+        raise
     except Exception as e:
         raise HTTPException(status_code=500, detail=str(e))
 
@@ -135,10 +136,8 @@ def clear_copilot_history(user: dict = Depends(get_current_user)):
 
 
 @router.get("/history")
-def get_ai_history(limit: int = Query(10, ge=1, le=50), user: Optional[dict] = Depends(get_optional_user)):
-    target_user_id = None
-    if user and "sub" in user:
-        target_user_id = None if user.get("role") == "admin" else int(user["sub"])
+def get_ai_history(limit: int = Query(10, ge=1, le=50), user: dict = Depends(get_current_user)):
+    target_user_id = None if (user.get("role") or "").lower() == "admin" else int(user["sub"])
     data = GeminiService.get_strategy_history(limit, user_id=target_user_id)
     return {"success": True, "data": data}
 
@@ -178,7 +177,7 @@ def generate_marketing_campaign(req: MarketingCampaignRequest, user: dict = Depe
                 if row:
                     product_data["name"] = row.get("name") or req.product_name
                     product_data["category"] = row.get("category") or req.category
-                    product_data["price"] = float(row.get("price") or req.price)
+                    product_data["price"] = float(row.get("price") or req.price or 0)
                     product_data["stock_quantity"] = row.get("stock_quantity") or 0
                     product_data["description"] = ""
                 conn.close()

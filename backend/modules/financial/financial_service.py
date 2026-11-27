@@ -38,7 +38,7 @@ class FinancialService:
             # 1. Hàm phụ trợ lấy số liệu đơn hàng theo kỳ
             def fetch_order_metrics(target_month: str):
                 channel_filter = ""
-                params = [f"{target_month}%"]
+                params: list[Any] = [f"{target_month}%"]
 
                 if channel != "All":
                     channel_filter += " AND o.channel = ?"

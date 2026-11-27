@@ -12,7 +12,7 @@ Thực hiện các truy vấn T-SQL tối ưu trên Microsoft SQL Server:
 """
 
 from datetime import datetime, timedelta
-from typing import Optional
+from typing import Any, Optional
 from backend.config.db import get_db_connection, sql_date_group, sql_paginate
 
 
@@ -34,7 +34,7 @@ class AnalyticsService:
             FROM orders
             WHERE order_date >= ?
         """
-        params = [date_limit]
+        params: list[Any] = [date_limit]
         if user_id:
             order_sql += " AND user_id = ?"
             params.append(user_id)
@@ -50,7 +50,7 @@ class AnalyticsService:
             JOIN orders o ON oi.order_id = o.id
             WHERE o.status = 'completed' AND o.order_date >= ?
         """
-        profit_params = [date_limit]
+        profit_params: list[Any] = [date_limit]
         if user_id:
             profit_sql += " AND o.user_id = ?"
             profit_params.append(user_id)
@@ -96,7 +96,7 @@ class AnalyticsService:
             FROM orders
             WHERE order_date >= ?
         """
-        params = [date_limit]
+        params: list[Any] = [date_limit]
         if user_id:
             sql += " AND user_id = ?"
             params.append(user_id)
@@ -127,7 +127,7 @@ class AnalyticsService:
             FROM orders
             WHERE order_date >= ?
         """
-        params = [date_limit]
+        params: list[Any] = [date_limit]
         if user_id:
             sql += " AND user_id = ?"
             params.append(user_id)
@@ -331,6 +331,100 @@ class AnalyticsService:
             "channels": channels,
             "topProducts": top_products,
             "inventoryAlerts": inventory_alerts
+        }
+
+    @staticmethod
+    def get_revenue_forecast(history_days: int = 90, forecast_days: int = 14, user_id: Optional[int] = None) -> dict:
+        """Dự báo doanh thu theo chuỗi thời gian (Linear Regression + Day-of-Week Seasonality)."""
+        import math
+
+        timeline = AnalyticsService.get_revenue_timeline(history_days, user_id=user_id)
+        if not timeline:
+            return {
+                "history": [],
+                "forecast": [],
+                "summary": {
+                    "predicted_total": 0.0,
+                    "avg_daily": 0.0,
+                    "recent_avg_daily": 0.0,
+                    "growth_vs_recent_pct": 0.0,
+                    "trend_direction": "flat",
+                    "forecast_days": forecast_days,
+                },
+            }
+
+        rev_map = {str(r["date"])[:10]: float(r.get("revenue", 0.0) or 0.0) for r in timeline}
+        sorted_dates = sorted(rev_map.keys())
+        first_dt = datetime.strptime(sorted_dates[0], "%Y-%m-%d").date()
+        end_dt = max(datetime.now().date(), datetime.strptime(sorted_dates[-1], "%Y-%m-%d").date())
+        min_start = end_dt - timedelta(days=history_days - 1)
+        start_dt = max(first_dt, min_start)
+
+        history_series = []
+        cur = start_dt
+        while cur <= end_dt:
+            ds = cur.strftime("%Y-%m-%d")
+            history_series.append({"date": ds, "revenue": rev_map.get(ds, 0.0)})
+            cur += timedelta(days=1)
+
+        n = len(history_series)
+        ys = [p["revenue"] for p in history_series]
+        mean_x = (n - 1) / 2.0
+        mean_y = sum(ys) / n if n > 0 else 0.0
+
+        denom = sum((i - mean_x) ** 2 for i in range(n))
+        slope = (sum((i - mean_x) * (ys[i] - mean_y) for i in range(n)) / denom) if denom > 0 and n >= 3 else 0.0
+        intercept = mean_y - slope * mean_x
+
+        # Tính hệ số mùa vụ theo thứ trong tuần, giới hạn [0.65, 1.45] tránh nhiễu ngoại lệ
+        dow_buckets = {d: [] for d in range(7)}
+        for idx, p in enumerate(history_series):
+            wd = datetime.strptime(p["date"], "%Y-%m-%d").weekday()
+            dow_buckets[wd].append(p["revenue"])
+        dow_factor = {}
+        for wd in range(7):
+            if mean_y > 0 and dow_buckets[wd]:
+                raw_factor = (sum(dow_buckets[wd]) / len(dow_buckets[wd])) / mean_y
+                dow_factor[wd] = max(0.65, min(1.45, raw_factor))
+            else:
+                dow_factor[wd] = 1.0
+
+        if n >= 3:
+            residuals = [(ys[i] - max(0.0, intercept + slope * i)) ** 2 for i in range(n)]
+            rmse = math.sqrt(sum(residuals) / (n - 2))
+        else:
+            rmse = 0.0
+
+        forecast_series = []
+        for k in range(1, forecast_days + 1):
+            f_dt = end_dt + timedelta(days=k)
+            trend_val = max(0.0, intercept + slope * (n - 1 + k))
+            pred = round(max(0.0, trend_val * dow_factor[f_dt.weekday()]))
+            forecast_series.append({
+                "date": f_dt.strftime("%Y-%m-%d"),
+                "predicted": pred,
+                "lower": round(max(0.0, pred - rmse)),
+                "upper": round(pred + rmse),
+            })
+
+        predicted_total = round(sum(p["predicted"] for p in forecast_series))
+        avg_daily = round(predicted_total / forecast_days) if forecast_days > 0 else 0.0
+        recent_slice = ys[-min(14, n):]
+        recent_avg_daily = round(sum(recent_slice) / len(recent_slice)) if recent_slice else 0.0
+        growth_pct = round(((avg_daily - recent_avg_daily) / recent_avg_daily) * 100, 1) if recent_avg_daily > 0 else 0.0
+        trend_direction = "up" if slope > 5000 else ("down" if slope < -5000 else "flat")
+
+        return {
+            "history": history_series[-30:],
+            "forecast": forecast_series,
+            "summary": {
+                "predicted_total": predicted_total,
+                "avg_daily": avg_daily,
+                "recent_avg_daily": recent_avg_daily,
+                "growth_vs_recent_pct": growth_pct,
+                "trend_direction": trend_direction,
+                "forecast_days": forecast_days,
+            },
         }
 
 

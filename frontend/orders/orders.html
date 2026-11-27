@@ -126,6 +126,9 @@
           <p>Dữ liệu giao dịch trực tiếp từ SQL Server (Shopee, TikTok Shop, Cửa hàng, Website)</p>
         </div>
         <div class="nav-actions" style="display:flex; gap:10px;">
+          <button class="btn btn-secondary" onclick="exportOrdersCsv()" style="padding:8px 16px; font-size:13px; background:#ffffff; color:#0f172a; border:1px solid #cbd5e1;">
+            <i class="fa-solid fa-file-csv" style="color:#16a34a; margin-right:6px;"></i> Xuất CSV
+          </button>
           <button class="btn btn-secondary" onclick="openImportOrderModal()" style="padding:8px 16px; font-size:13px; background:#ffffff; color:#0f172a; border:1px solid #cbd5e1;">
             <i class="fa-solid fa-file-import" style="color:#2563eb; margin-right:6px;"></i> Import Dữ Liệu File
           </button>
@@ -160,8 +163,10 @@
               <select id="filter-status" style="background:#ffffff; color:#0f172a; border:1px solid #cbd5e1; padding:8px 14px; border-radius:var(--radius-sm); font-size:13px;">
                 <option value="All">Tất cả trạng thái</option>
                 <option value="completed">Hoàn thành</option>
+                <option value="processing">Đang xử lý</option>
                 <option value="shipping">Đang giao</option>
                 <option value="cancelled">Đã hủy</option>
+                <option value="refunded">Hoàn tiền</option>
               </select>
             </div>
 
@@ -191,6 +196,7 @@
                   <th>Thời Gian Đặt</th>
                   <th>Trạng Thái</th>
                   <th style="text-align:right;">Số Tiền Thu</th>
+                  <th style="text-align:center;">Thao Tác</th>
                 </tr>
               </thead>
               <tbody id="orders-tbody">
@@ -217,14 +223,22 @@
       </div>
 
       <form id="create-order-form">
-        <div class="form-group" style="margin-bottom:14px;">
-          <label style="font-size:13px; color:#334155; display:block; margin-bottom:6px;">Kênh Bán Hàng</label>
-          <select id="modal-order-channel" style="width:100%; background:#ffffff; color:#0f172a; border:1px solid #cbd5e1; padding:10px; border-radius:6px; font-size:13px;">
-            <option value="Shopee">Shopee</option>
-            <option value="TikTok Shop">TikTok Shop</option>
-            <option value="Cửa hàng trực tiếp" selected>Cửa hàng trực tiếp (POS)</option>
-            <option value="Website">Website</option>
-          </select>
+        <div style="display:grid; grid-template-columns:1fr 1fr; gap:12px; margin-bottom:14px;">
+          <div class="form-group">
+            <label style="font-size:13px; color:#334155; display:block; margin-bottom:6px;">Kênh Bán Hàng</label>
+            <select id="modal-order-channel" style="width:100%; background:#ffffff; color:#0f172a; border:1px solid #cbd5e1; padding:10px; border-radius:6px; font-size:13px;">
+              <option value="Shopee">Shopee</option>
+              <option value="TikTok Shop">TikTok Shop</option>
+              <option value="Cửa hàng trực tiếp" selected>Cửa hàng trực tiếp (POS)</option>
+              <option value="Website">Website</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label style="font-size:13px; color:#334155; display:block; margin-bottom:6px;">Khách Hàng</label>
+            <select id="modal-order-customer" style="width:100%; background:#ffffff; color:#0f172a; border:1px solid #cbd5e1; padding:10px; border-radius:6px; font-size:13px;">
+              <option value="1">Khách mặc định</option>
+            </select>
+          </div>
         </div>
 
         <!-- Khối tự nhập tên sản phẩm -->
@@ -235,20 +249,24 @@
           <input type="text" id="modal-order-product-name" placeholder="Ví dụ: Giày thể thao nam cao cấp, Áo polo..." style="width:100%; background:#ffffff; color:#0f172a; border:1px solid #cbd5e1; padding:10px; border-radius:6px; font-size:13px;" required>
         </div>
 
-        <!-- Khối nhập Đơn giá & Số lượng -->
-        <div style="display:grid; grid-template-columns:1.2fr 0.8fr; gap:12px; margin-bottom:14px;">
+        <!-- Khối nhập Đơn giá, Số lượng & Giảm giá -->
+        <div style="display:grid; grid-template-columns:1.2fr 0.7fr 1fr; gap:12px; margin-bottom:14px;">
           <div class="form-group">
             <label style="font-size:13px; color:#334155; display:block; margin-bottom:6px;">
-              <i class="fa-solid fa-tag" style="color:#2563eb;"></i> Đơn Giá Bán (VNĐ)
+              <i class="fa-solid fa-tag" style="color:#2563eb;"></i> Đơn Giá (VNĐ)
             </label>
             <div style="position:relative; display:flex; align-items:center;">
-              <input type="number" id="modal-order-price" placeholder="Ví dụ: 250000" min="1000" step="1000" style="width:100%; background:#ffffff; color:#0f172a; border:1px solid #cbd5e1; padding:10px 42px 10px 10px; border-radius:6px; font-size:14px; font-weight:600;" oninput="updateModalProductPrice()" required>
-              <span style="position:absolute; right:12px; font-size:12px; font-weight:700; color:#64748b; pointer-events:none;">đ</span>
+              <input type="number" id="modal-order-price" placeholder="250000" min="1000" step="1000" style="width:100%; background:#ffffff; color:#0f172a; border:1px solid #cbd5e1; padding:10px 28px 10px 10px; border-radius:6px; font-size:14px; font-weight:600;" oninput="updateModalProductPrice()" required>
+              <span style="position:absolute; right:10px; font-size:12px; font-weight:700; color:#64748b; pointer-events:none;">đ</span>
             </div>
           </div>
           <div class="form-group">
             <label style="font-size:13px; color:#334155; display:block; margin-bottom:6px;">Số Lượng</label>
             <input type="number" id="modal-order-qty" value="1" min="1" max="100" style="width:100%; background:#ffffff; color:#0f172a; border:1px solid #cbd5e1; padding:10px; border-radius:6px; font-size:13px; font-weight:600;" oninput="updateModalProductPrice()">
+          </div>
+          <div class="form-group">
+            <label style="font-size:13px; color:#334155; display:block; margin-bottom:6px;">Giảm Giá (VNĐ)</label>
+            <input type="number" id="modal-order-discount" value="0" min="0" step="1000" style="width:100%; background:#ffffff; color:#0f172a; border:1px solid #cbd5e1; padding:10px; border-radius:6px; font-size:13px; font-weight:600;" oninput="updateModalProductPrice()">
           </div>
         </div>
 
@@ -346,10 +364,21 @@
     </div>
   </div>
 
+  <!-- MODAL CHI TIẾT ĐƠN HÀNG -->
+  <div id="order-detail-modal" style="display:none; position:fixed; inset:0; background:rgba(15,23,42,0.5); backdrop-filter:blur(2px); z-index:9999; align-items:center; justify-content:center; padding:16px;">
+    <div class="glass-card" style="width:100%; max-width:620px; max-height:85vh; overflow:auto; padding:24px; background:#ffffff; border:1px solid #e2e8f0;">
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:14px;">
+        <h3 id="order-detail-title" style="margin:0; font-size:17px; color:#0f172a;">Chi Tiết Đơn Hàng</h3>
+        <button type="button" onclick="closeOrderDetailModal()" style="background:none; border:none; font-size:18px; cursor:pointer; color:#64748b;"><i class="fa-solid fa-xmark"></i></button>
+      </div>
+      <div id="order-detail-body"></div>
+    </div>
+  </div>
+
   <div id="toast-container"></div>
 
-  <script src="/frontend/assets/js/api.js"></script>
-  <script src="/frontend/orders/import_helper.js"></script>
-  <script src="/frontend/orders/orders.js?v=remove-order-profit-20261112"></script>
+  <script src="/frontend/assets/js/api.js?v=20261128_01"></script>
+  <script src="/frontend/orders/import_helper.js?v=20261128_01"></script>
+  <script src="/frontend/orders/orders.js?v=20261128_01"></script>
 </body>
 </html>

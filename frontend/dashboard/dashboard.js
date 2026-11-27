@@ -9,6 +9,9 @@ let channelChart = null;
 let currentDays = 180;
 let inspectingUserId = null; // null if viewing own data or if Admin is in ranking mode
 let allRankingUsers = [];
+let forecastEnabled = false;
+let latestTimelineData = [];
+let forecastCache = null;
 
 document.addEventListener('DOMContentLoaded', async () => {
   if (!requireAuth()) return;
@@ -112,11 +115,11 @@ function renderUserLeaderboard(users) {
     const lastDate = u.last_order_date || 'Chưa phát sinh';
 
     return `
-      <tr style="cursor: pointer;" onclick="inspectUser(${u.id}, '${u.full_name}', '${u.email}')">
+      <tr style="cursor: pointer;" data-id="${u.id}" data-name="${escapeHtml(u.full_name || '')}" data-email="${escapeHtml(u.email || '')}" onclick="inspectUserFromRow(this)">
         <td style="text-align:center;">${rankBadge}</td>
         <td>
-          <div style="font-weight:700; color:var(--text-primary); font-size:13.5px;">${u.full_name || 'Người dùng #' + u.id}</div>
-          <small style="color:var(--text-muted);"><i class="fa-solid fa-envelope" style="font-size:10px; margin-right:4px;"></i>${u.email}</small>
+          <div style="font-weight:700; color:var(--text-primary); font-size:13.5px;">${escapeHtml(u.full_name || 'Người dùng #' + u.id)}</div>
+          <small style="color:var(--text-muted);"><i class="fa-solid fa-envelope" style="font-size:10px; margin-right:4px;"></i>${escapeHtml(u.email)}</small>
         </td>
         <td>${roleBadge}</td>
         <td style="font-weight:700; text-align:center; color:var(--text-primary); font-size:13px;">
@@ -129,16 +132,20 @@ function renderUserLeaderboard(users) {
           ${formatVND(u.avg_order_value)}
         </td>
         <td>
-          <span style="font-size:12px; color:var(--text-secondary);"><i class="fa-regular fa-clock" style="font-size:11px; color:#94a3b8; margin-right:4px;"></i>${lastDate}</span>
+          <span style="font-size:12px; color:var(--text-secondary);"><i class="fa-regular fa-clock" style="font-size:11px; color:#94a3b8; margin-right:4px;"></i>${escapeHtml(lastDate)}</span>
         </td>
         <td style="text-align:center;" onclick="event.stopPropagation();">
-          <button class="btn btn-secondary" onclick="inspectUser(${u.id}, '${u.full_name}', '${u.email}')" style="padding:4px 10px; font-size:11.5px; border-radius:6px; font-weight:600;">
+          <button class="btn btn-secondary" data-id="${u.id}" data-name="${escapeHtml(u.full_name || '')}" data-email="${escapeHtml(u.email || '')}" onclick="inspectUserFromRow(this)" style="padding:4px 10px; font-size:11.5px; border-radius:6px; font-weight:600;">
             <i class="fa-solid fa-chart-line" style="color:var(--accent-primary);"></i> Xem Doanh Thu
           </button>
         </td>
       </tr>
     `;
   }).join('');
+}
+
+function inspectUserFromRow(el) {
+  inspectUser(Number(el.dataset.id), el.dataset.name, el.dataset.email);
 }
 
 function filterUserRankings(query) {
@@ -190,6 +197,7 @@ function backToUserRanking() {
 
 async function loadDashboardData(days, targetUserId = null) {
   const queryParam = targetUserId ? `&view_user_id=${targetUserId}` : '';
+  forecastCache = null;
 
   try {
     // 1. KPIs
@@ -198,7 +206,14 @@ async function loadDashboardData(days, targetUserId = null) {
 
     // 2. Timeline
     const timelineRes = await apiRequest(`/api/revenue/timeline?days=${days > 30 ? 30 : days}${queryParam}`);
-    if (timelineRes.success && timelineRes.data) renderTimelineChart(timelineRes.data);
+    if (timelineRes.success && timelineRes.data) {
+      latestTimelineData = timelineRes.data;
+      if (forecastEnabled) {
+        await loadAndRenderForecast(targetUserId);
+      } else {
+        renderTimelineChart(latestTimelineData);
+      }
+    }
 
     // 3. Channels
     const channelRes = await apiRequest(`/api/revenue/channels?days=${days}${queryParam}`);
@@ -226,12 +241,16 @@ function updateKpis(kpis) {
   document.getElementById('kpi-cancel-rate').textContent = `Tỷ lệ hủy: ${kpis.cancelRate}%`;
 }
 
-function renderTimelineChart(data) {
+function renderTimelineChart(data, forecastData = null) {
   const ctx = document.getElementById('timelineChart');
   if (!ctx) return;
 
-  const labels = data.map(d => d.date);
-  const revenues = data.map(d => d.revenue);
+  const actualLabels = data.map(d => d.date);
+  const actualRevs = data.map(d => d.revenue);
+  const fPoints = (forecastData && Array.isArray(forecastData.forecast)) ? forecastData.forecast : [];
+
+  const labels = [...actualLabels, ...fPoints.map(f => f.date)];
+  const actualSeries = fPoints.length > 0 ? [...actualRevs, ...fPoints.map(() => null)] : actualRevs;
 
   if (timelineChart) timelineChart.destroy();
 
@@ -240,25 +259,42 @@ function renderTimelineChart(data) {
   gradient.addColorStop(0, 'rgba(37, 99, 235, 0.18)');
   gradient.addColorStop(1, 'rgba(37, 99, 235, 0.00)');
 
+  const datasets = [{
+    label: 'Doanh thu thực tế',
+    data: actualSeries,
+    borderColor: '#2563eb',
+    backgroundColor: gradient,
+    borderWidth: 2.5,
+    fill: true,
+    tension: 0.35,
+    pointBackgroundColor: '#2563eb',
+    pointBorderColor: '#ffffff',
+    pointBorderWidth: 2,
+    pointRadius: 3.5,
+    pointHoverRadius: 6
+  }];
+
+  if (fPoints.length > 0) {
+    const bridge = actualRevs.length > 0
+      ? [...actualRevs.slice(0, -1).map(() => null), actualRevs[actualRevs.length - 1], ...fPoints.map(f => f.predicted)]
+      : fPoints.map(f => f.predicted);
+    datasets.push({
+      label: 'Dự báo 14 ngày',
+      data: bridge,
+      borderColor: '#7c3aed',
+      backgroundColor: 'rgba(124, 58, 237, 0.06)',
+      borderDash: [6, 4],
+      borderWidth: 2.5,
+      fill: false,
+      tension: 0.3,
+      pointBackgroundColor: '#7c3aed',
+      pointRadius: 3
+    });
+  }
+
   timelineChart = new Chart(ctx, {
     type: 'line',
-    data: {
-      labels,
-      datasets: [{
-        label: 'Doanh thu (VNĐ)',
-        data: revenues,
-        borderColor: '#2563eb',
-        backgroundColor: gradient,
-        borderWidth: 2.5,
-        fill: true,
-        tension: 0.35,
-        pointBackgroundColor: '#2563eb',
-        pointBorderColor: '#ffffff',
-        pointBorderWidth: 2,
-        pointRadius: 3.5,
-        pointHoverRadius: 6
-      }]
-    },
+    data: { labels, datasets },
     options: {
       responsive: true,
       maintainAspectRatio: false,
@@ -267,7 +303,7 @@ function renderTimelineChart(data) {
         intersect: false
       },
       plugins: {
-        legend: { display: false },
+        legend: { display: fPoints.length > 0, position: 'bottom' },
         tooltip: {
           backgroundColor: '#0f172a',
           titleFont: { size: 13, weight: 'bold', family: "'Plus Jakarta Sans', sans-serif" },
@@ -275,7 +311,7 @@ function renderTimelineChart(data) {
           padding: 12,
           cornerRadius: 8,
           callbacks: {
-            label: (ctx) => `Doanh thu: ${formatVND(ctx.parsed.y)}`
+            label: (ctx) => `${ctx.dataset.label}: ${formatVND(ctx.parsed.y)}`
           }
         }
       },
@@ -295,6 +331,46 @@ function renderTimelineChart(data) {
       }
     }
   });
+}
+
+async function toggleRevenueForecast() {
+  forecastEnabled = !forecastEnabled;
+  const btn = document.getElementById('btn-toggle-forecast');
+  const summaryBar = document.getElementById('forecast-summary-bar');
+  if (btn) {
+    btn.className = forecastEnabled ? 'btn btn-primary' : 'btn btn-secondary';
+    btn.innerHTML = forecastEnabled
+      ? '<i class="fa-solid fa-eye-slash"></i> Ẩn dự báo'
+      : '<i class="fa-solid fa-wand-magic-sparkles" style="color:#7c3aed;"></i> Dự báo 14 ngày tới';
+  }
+  if (!forecastEnabled) {
+    if (summaryBar) summaryBar.style.display = 'none';
+    renderTimelineChart(latestTimelineData, null);
+    return;
+  }
+  await loadAndRenderForecast(inspectingUserId);
+}
+
+async function loadAndRenderForecast(targetUserId = null) {
+  const summaryBar = document.getElementById('forecast-summary-bar');
+  try {
+    if (!forecastCache) {
+      const q = targetUserId ? `&view_user_id=${targetUserId}` : '';
+      const res = await apiRequest(`/api/revenue/forecast?history_days=90&forecast_days=14${q}`);
+      if (res.success && res.data) forecastCache = res.data;
+    }
+    if (forecastCache) {
+      renderTimelineChart(latestTimelineData, forecastCache);
+      if (summaryBar && forecastCache.summary) {
+        const s = forecastCache.summary;
+        const dirText = s.trend_direction === 'up' ? 'Xu hướng tăng' : (s.trend_direction === 'down' ? 'Xu hướng giảm' : 'Xu hướng ổn định');
+        summaryBar.style.display = 'block';
+        summaryBar.textContent = `Dự báo 14 ngày tới: ${formatVND(s.predicted_total)} (~${formatVND(s.avg_daily)}/ngày) • ${dirText} (${s.growth_vs_recent_pct >= 0 ? '+' : ''}${s.growth_vs_recent_pct}% so với TB 14 ngày gần nhất).`;
+      }
+    }
+  } catch (err) {
+    showToast('Không thể tải dự báo doanh thu: ' + err.message, 'error');
+  }
 }
 
 function renderChannelChart(data) {
@@ -359,8 +435,8 @@ function renderTopProductsTable(products) {
     <tr>
       <td style="font-weight:700; color:var(--accent-cyan);">#${idx + 1}</td>
       <td>
-        <div style="font-weight:700; color:var(--text-primary);">${p.name}</div>
-        <small style="color:var(--text-muted);">${p.sku} • ${p.category_name || 'Khác'}</small>
+        <div style="font-weight:700; color:var(--text-primary);">${escapeHtml(p.name)}</div>
+        <small style="color:var(--text-muted);">${escapeHtml(p.sku)} • ${escapeHtml(p.category_name || 'Khác')}</small>
       </td>
       <td style="font-weight:700; text-align:center;">${p.total_sold}</td>
       <td style="font-weight:700; color:var(--accent-emerald);">${formatVND(p.total_revenue)}</td>
@@ -383,8 +459,8 @@ function renderInventoryAlerts(alerts) {
   tbody.innerHTML = alerts.map(a => `
     <tr>
       <td>
-        <div style="font-weight:700; color:var(--text-primary);">${a.name}</div>
-        <small style="color:var(--text-muted);">${a.sku}</small>
+        <div style="font-weight:700; color:var(--text-primary);">${escapeHtml(a.name)}</div>
+        <small style="color:var(--text-muted);">${escapeHtml(a.sku)}</small>
       </td>
       <td>
         <span class="badge-tag ${a.stock_quantity < 25 ? 'badge-danger' : 'badge-warning'}">

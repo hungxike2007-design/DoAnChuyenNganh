@@ -7,6 +7,20 @@
   <link rel="stylesheet" href="/frontend/assets/css/main.css">
   <link rel="stylesheet" href="/frontend/ai/ai.css">
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+  <script>
+    (function() {
+      const userStr = localStorage.getItem('dacn_user');
+      if (!userStr) {
+        window.location.replace('/frontend/auth/login.html');
+        return;
+      }
+      try {
+        JSON.parse(userStr);
+      } catch (e) {
+        window.location.replace('/frontend/auth/login.html');
+      }
+    })();
+  </script>
 </head>
 <body>
   <div class="app-layout">
@@ -172,7 +186,7 @@
 
   <div id="toast-container"></div>
 
-  <script src="/frontend/assets/js/api.js?v=20261103_04"></script>
-  <script src="/frontend/ai/copilot.js?v=20261103_04"></script>
+  <script src="/frontend/assets/js/api.js?v=20261128_01"></script>
+  <script src="/frontend/ai/copilot.js?v=20261128_01"></script>
 </body>
 </html>

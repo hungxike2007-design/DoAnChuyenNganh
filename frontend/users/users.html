@@ -190,9 +190,14 @@
 
         <!-- BẢNG DANH SÁCH TÀI KHOẢN -->
         <div id="users-panel" class="glass-card data-table-card">
-          <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:18px;">
+          <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:18px; flex-wrap:wrap; gap:10px;">
             <h3><i class="fa-solid fa-users" style="color:var(--accent-primary); margin-right:8px;"></i> Danh Sách Tài Khoản Trong CSDL SQL Server</h3>
-            <span class="badge-tag badge-success" id="users-count-badge">Đang tải...</span>
+            <div style="display:flex; align-items:center; gap:10px;">
+              <span class="badge-tag badge-success" id="users-count-badge">Đang tải...</span>
+              <button type="button" class="btn btn-primary" onclick="openCreateUserModal()" style="padding:7px 14px; font-size:12.5px;">
+                <i class="fa-solid fa-user-plus"></i> Tạo Tài Khoản
+              </button>
+            </div>
           </div>
 
           <div style="overflow-x:auto;">
@@ -244,6 +249,42 @@
 
   <div id="toast-container"></div>
 
+  <div id="create-user-modal" style="display:none;position:fixed;inset:0;background:rgba(15,23,42,.55);z-index:1000;align-items:center;justify-content:center;padding:16px;">
+    <div class="glass-card" style="background:#fff;width:min(440px,100%);padding:24px;">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:16px;">
+        <h3 style="margin:0;font-size:17px;">Tạo Tài Khoản Nội Bộ</h3>
+        <button class="btn btn-secondary" type="button" onclick="closeCreateUserModal()" aria-label="Đóng">Đóng</button>
+      </div>
+      <form onsubmit="event.preventDefault(); handleCreateUser();">
+        <div style="margin-bottom:12px;">
+          <label style="display:block;font-size:12.5px;margin-bottom:4px;">Họ và tên</label>
+          <input id="new-user-name" type="text" required style="width:100%;padding:9px 10px;border:1px solid #cbd5e1;border-radius:6px;">
+        </div>
+        <div style="margin-bottom:12px;">
+          <label style="display:block;font-size:12.5px;margin-bottom:4px;">Email</label>
+          <input id="new-user-email" type="email" required style="width:100%;padding:9px 10px;border:1px solid #cbd5e1;border-radius:6px;">
+        </div>
+        <div style="margin-bottom:12px;">
+          <label style="display:block;font-size:12.5px;margin-bottom:4px;">Mật khẩu (tối thiểu 6 ký tự)</label>
+          <input id="new-user-password" type="password" required minlength="6" style="width:100%;padding:9px 10px;border:1px solid #cbd5e1;border-radius:6px;">
+        </div>
+        <div style="margin-bottom:18px;">
+          <label style="display:block;font-size:12.5px;margin-bottom:4px;">Vai trò</label>
+          <select id="new-user-role" style="width:100%;padding:9px 10px;border:1px solid #cbd5e1;border-radius:6px;background:#fff;">
+            <option value="sales">Nhân Viên Bán Hàng (Sales)</option>
+            <option value="manager">Quản Lý (Manager)</option>
+            <option value="user">Người Dùng (User)</option>
+            <option value="admin">Quản Trị Viên (Admin)</option>
+          </select>
+        </div>
+        <div style="display:flex;justify-content:flex-end;gap:10px;">
+          <button type="button" class="btn btn-secondary" onclick="closeCreateUserModal()">Hủy</button>
+          <button type="submit" class="btn btn-primary">Tạo Tài Khoản</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
   <div id="audit-detail-modal" role="dialog" aria-modal="true" aria-labelledby="audit-detail-title" style="display:none;position:fixed;inset:0;background:rgba(15,23,42,.55);z-index:1000;align-items:center;justify-content:center;padding:16px;">
     <div class="glass-card" style="background:#fff;width:min(760px,100%);max-height:85vh;overflow:auto;padding:22px;">
       <div style="display:flex;justify-content:space-between;align-items:center;"><h3 id="audit-detail-title">Chi tiết nhật ký</h3><button class="btn btn-secondary" type="button" onclick="closeAuditDetail()" aria-label="Đóng">Đóng</button></div>
@@ -251,7 +292,7 @@
     </div>
   </div>
 
-  <script src="/frontend/assets/js/api.js"></script>
-  <script src="/frontend/users/users.js?v=audit-20261112"></script>
+  <script src="/frontend/assets/js/api.js?v=20261128_01"></script>
+  <script src="/frontend/users/users.js?v=20261128_01"></script>
 </body>
 </html>

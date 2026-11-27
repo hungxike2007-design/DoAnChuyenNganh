@@ -12,12 +12,12 @@ Các Endpoint:
 ==============================================================================
 """
 
-from fastapi import APIRouter, Query, Depends, HTTPException
+from fastapi import APIRouter, Query, Depends, HTTPException, Request
 from pydantic import BaseModel
-from typing import List, Optional
+from typing import Any, Dict, List, Optional
 from backend.modules.dashboard.analytics_service import AnalyticsService
 from backend.modules.auth.auth_router import require_roles, get_current_user
-from backend.config.db import DB_TYPE, get_db_connection
+from backend.config.db import DB_TYPE, execute_insert_and_get_id, get_db_connection
 
 router = APIRouter(prefix="/api/revenue", tags=["Revenue & Analytics"])
 
@@ -40,10 +40,26 @@ def _normalize_row(row):
     return dict(row)
 
 
+def _normalize_rows(rows) -> List[Dict[str, Any]]:
+    return [d for r in rows if (d := _normalize_row(r)) is not None]
+
+
 def _table_has_columns(cursor, table_name: str, required_columns: List[str]) -> bool:
     try:
+        if DB_TYPE == "mssql":
+            for col in required_columns:
+                cursor.execute("SELECT COL_LENGTH(?, ?) AS col_len", (table_name, col))
+                row = _normalize_row(cursor.fetchone())
+                if not row or row.get("col_len") is None:
+                    return False
+            return True
         cursor.execute(f"PRAGMA table_info({table_name})")
-        columns = {column_info[1] for column_info in cursor.fetchall()}
+        columns = set()
+        for column_info in cursor.fetchall():
+            if isinstance(column_info, dict):
+                columns.add(column_info.get("name"))
+            else:
+                columns.add(column_info[1])
         return all(column in columns for column in required_columns)
     except Exception:
         return False
@@ -68,6 +84,18 @@ def get_kpis(days: int = Query(180, ge=1, le=720), view_user_id: Optional[int] =
 def get_timeline(days: int = Query(30, ge=1, le=180), view_user_id: Optional[int] = Query(None), user: dict = Depends(get_current_user)):
     target_user_id = _resolve_target_user(user, view_user_id)
     data = AnalyticsService.get_revenue_timeline(days, user_id=target_user_id)
+    return {"success": True, "data": data}
+
+
+@router.get("/forecast")
+def get_revenue_forecast(
+    history_days: int = Query(90, ge=14, le=365),
+    forecast_days: int = Query(14, ge=3, le=60),
+    view_user_id: Optional[int] = Query(None),
+    user: dict = Depends(get_current_user)
+):
+    target_user_id = _resolve_target_user(user, view_user_id)
+    data = AnalyticsService.get_revenue_forecast(history_days=history_days, forecast_days=forecast_days, user_id=target_user_id)
     return {"success": True, "data": data}
 
 
@@ -134,7 +162,7 @@ def get_user_rankings(user: dict = Depends(get_current_user)):
         ORDER BY total_revenue DESC, total_orders DESC
     """
     cursor.execute(query)
-    rankings = [_normalize_row(r) for r in cursor.fetchall()]
+    rankings = _normalize_rows(cursor.fetchall())
     conn.close()
 
     for r in rankings:
@@ -201,7 +229,7 @@ def get_orders(
         """
 
         cursor.execute(query, tuple(params))
-        orders = [_normalize_row(o) for o in cursor.fetchall()]
+        orders = _normalize_rows(cursor.fetchall())
         conn.close()
 
         for o in orders:
@@ -229,7 +257,19 @@ class CreateOrderRequest(BaseModel):
     channel: str
     customerId: Optional[int] = 1
     paymentMethod: Optional[str] = "COD"
+    discountAmount: Optional[float] = 0.0
     items: List[OrderItemInput]
+
+
+class UpdateOrderStatusRequest(BaseModel):
+    status: str
+
+
+class CustomerUpsertRequest(BaseModel):
+    name: str
+    email: str
+    phone: Optional[str] = ""
+    city: Optional[str] = ""
 
 
 @router.post("/orders")
@@ -307,23 +347,26 @@ def create_order(req: CreateOrderRequest, user: dict = Depends(get_current_user)
                 "total_price": total_price
             })
 
+        discount = float(req.discountAmount or 0.0)
+        if discount < 0 or discount > total_amount:
+            raise HTTPException(status_code=400, detail="Số tiền giảm giá phải nằm trong khoảng từ 0 đến tổng giá trị đơn!")
+
         order_code = f"ORD-{datetime.now().strftime('%Y%m%d%H%M')}-{random.randint(100, 999)}"
-        net_amount = total_amount
-        date_sql = "datetime('now')" if DB_TYPE != "mssql" else "GETDATE()"
+        net_amount = max(0.0, total_amount - discount)
 
         if DB_TYPE == "mssql":
             cursor.execute("""
                 INSERT INTO orders (order_code, customer_id, channel, total_amount, discount_amount, net_amount, payment_method, status, order_date, user_id)
                 OUTPUT INSERTED.id
-                VALUES (?, ?, ?, ?, 0, ?, ?, 'completed', GETDATE(), ?)
-            """, (order_code, req.customerId, req.channel, total_amount, net_amount, req.paymentMethod, user_id))
+                VALUES (?, ?, ?, ?, ?, ?, ?, 'completed', GETDATE(), ?)
+            """, (order_code, req.customerId, req.channel, total_amount, discount, net_amount, req.paymentMethod, user_id))
             row = _normalize_row(cursor.fetchone())
             order_id = row["id"] if row else None
         else:
             cursor.execute("""
                 INSERT INTO orders (order_code, customer_id, channel, total_amount, discount_amount, net_amount, payment_method, status, order_date, user_id)
-                VALUES (?, ?, ?, ?, 0, ?, ?, 'completed', datetime('now'), ?)
-            """, (order_code, req.customerId, req.channel, total_amount, net_amount, req.paymentMethod, user_id))
+                VALUES (?, ?, ?, ?, ?, ?, ?, 'completed', datetime('now'), ?)
+            """, (order_code, req.customerId, req.channel, total_amount, discount, net_amount, req.paymentMethod, user_id))
             order_id = cursor.lastrowid
 
         for it in items_data:
@@ -339,13 +382,12 @@ def create_order(req: CreateOrderRequest, user: dict = Depends(get_current_user)
             """, (it["quantity"], it["quantity"], it["product_id"]))
 
         if req.customerId:
-            customer_columns = "total_spent", "orders_count", "last_order_date"
             if _table_has_columns(cursor, "customers", ["total_spent", "orders_count", "last_order_date"]):
                 date_expr = "GETDATE()" if DB_TYPE == "mssql" else "datetime('now')"
                 cursor.execute(f"""
                     UPDATE customers 
-                    SET total_spent = total_spent + ?,
-                        orders_count = orders_count + 1,
+                    SET total_spent = COALESCE(total_spent, 0) + ?,
+                        orders_count = COALESCE(orders_count, 0) + 1,
                         last_order_date = {date_expr}
                     WHERE id = ?
                 """, (net_amount, req.customerId))
@@ -360,6 +402,8 @@ def create_order(req: CreateOrderRequest, user: dict = Depends(get_current_user)
                 "order_id": order_id,
                 "order_code": order_code,
                 "total_amount": total_amount,
+                "discount_amount": discount,
+                "net_amount": net_amount,
                 "channel": req.channel
             }
         }
@@ -369,3 +413,199 @@ def create_order(req: CreateOrderRequest, user: dict = Depends(get_current_user)
     except Exception as e:
         conn.close()
         raise HTTPException(status_code=500, detail=f"Lỗi khi tạo đơn hàng: {str(e)}")
+
+
+@router.get("/orders/{order_id}")
+def get_order_detail(order_id: int, user: dict = Depends(get_current_user)):
+    """Lấy chi tiết đơn hàng và danh sách sản phẩm trong đơn."""
+    conn = get_db_connection()
+    cursor = conn.cursor()
+    try:
+        date_expr = "strftime('%Y-%m-%d %H:%M:%S', o.order_date) as order_date" if DB_TYPE != "mssql" else "CONVERT(VARCHAR(19), o.order_date, 120) as order_date"
+        cursor.execute(f"""
+            SELECT o.id, o.order_code, o.customer_id, o.channel, o.total_amount, o.discount_amount, o.net_amount,
+                   o.payment_method, o.status, {date_expr}, o.user_id,
+                   c.name as customer_name, c.phone as customer_phone, c.email as customer_email
+            FROM orders o
+            LEFT JOIN customers c ON o.customer_id = c.id
+            WHERE o.id = ?
+        """, (order_id,))
+        order = _normalize_row(cursor.fetchone())
+        if not order:
+            raise HTTPException(status_code=404, detail="Không tìm thấy đơn hàng.")
+
+        role = (user.get("role") or "user").lower()
+        uid = int(user.get("sub", 0))
+        if role not in ("admin", "manager") and order.get("user_id") != uid:
+            raise HTTPException(status_code=403, detail="Bạn không có quyền xem đơn hàng của tài khoản khác.")
+
+        cursor.execute("""
+            SELECT oi.id, oi.product_id, p.sku, p.name as product_name, oi.quantity,
+                   oi.unit_price, oi.cost_price, oi.total_price
+            FROM order_items oi
+            LEFT JOIN products p ON oi.product_id = p.id
+            WHERE oi.order_id = ?
+        """, (order_id,))
+        items = _normalize_rows(cursor.fetchall())
+        for it in items:
+            it["unit_price"] = float(it.get("unit_price", 0.0) or 0.0)
+            it["total_price"] = float(it.get("total_price", 0.0) or 0.0)
+            if role in ("sales", "user"):
+                it.pop("cost_price", None)
+            else:
+                it["cost_price"] = float(it.get("cost_price", 0.0) or 0.0)
+
+        order["total_amount"] = float(order.get("total_amount", 0.0) or 0.0)
+        order["discount_amount"] = float(order.get("discount_amount", 0.0) or 0.0)
+        order["net_amount"] = float(order.get("net_amount", 0.0) or 0.0)
+        order["items"] = items
+        return {"success": True, "data": order}
+    finally:
+        conn.close()
+
+
+@router.patch("/orders/{order_id}/status")
+def update_order_status(order_id: int, req: UpdateOrderStatusRequest, request: Request, user: dict = Depends(get_current_user)):
+    """Cập nhật trạng thái đơn hàng; tự động hoàn tồn kho và đồng bộ chi tiêu khách hàng khi hủy/hoàn."""
+    allowed_statuses = {"processing", "shipping", "completed", "cancelled", "refunded"}
+    new_status = (req.status or "").strip().lower()
+    if new_status not in allowed_statuses:
+        raise HTTPException(status_code=400, detail=f"Trạng thái không hợp lệ! Chỉ chấp nhận: {', '.join(sorted(allowed_statuses))}")
+
+    conn = get_db_connection()
+    cursor = conn.cursor()
+    try:
+        cursor.execute("SELECT id, order_code, status, user_id, customer_id, net_amount FROM orders WHERE id = ?", (order_id,))
+        order = _normalize_row(cursor.fetchone())
+        if not order:
+            raise HTTPException(status_code=404, detail="Không tìm thấy đơn hàng.")
+
+        role = (user.get("role") or "user").lower()
+        uid = int(user.get("sub", 0))
+        if role not in ("admin", "manager") and order.get("user_id") != uid:
+            raise HTTPException(status_code=403, detail="Bạn không có quyền sửa trạng thái đơn hàng của tài khoản khác.")
+
+        old_status = (order.get("status") or "").lower()
+        if old_status == new_status:
+            return {"success": True, "message": "Trạng thái đơn hàng giữ nguyên.", "data": {"id": order_id, "status": new_status}}
+
+        cursor.execute("UPDATE orders SET status = ? WHERE id = ?", (new_status, order_id))
+
+        cancel_states = {"cancelled", "refunded"}
+        if old_status not in cancel_states and new_status in cancel_states:
+            cursor.execute("SELECT product_id, quantity FROM order_items WHERE order_id = ?", (order_id,))
+            for it_norm in _normalize_rows(cursor.fetchall()):
+                cursor.execute("UPDATE products SET stock_quantity = stock_quantity + ? WHERE id = ?", (it_norm["quantity"], it_norm["product_id"]))
+
+        cust_id = order.get("customer_id")
+        net_amt = float(order.get("net_amount") or 0.0)
+        if cust_id and _table_has_columns(cursor, "customers", ["total_spent", "orders_count"]):
+            if old_status == "completed" and new_status != "completed":
+                cursor.execute("""
+                    UPDATE customers
+                    SET total_spent = CASE WHEN total_spent >= ? THEN total_spent - ? ELSE 0 END,
+                        orders_count = CASE WHEN orders_count > 0 THEN orders_count - 1 ELSE 0 END
+                    WHERE id = ?
+                """, (net_amt, net_amt, cust_id))
+            elif old_status != "completed" and new_status == "completed":
+                cursor.execute("""
+                    UPDATE customers
+                    SET total_spent = COALESCE(total_spent, 0) + ?,
+                        orders_count = COALESCE(orders_count, 0) + 1
+                    WHERE id = ?
+                """, (net_amt, cust_id))
+
+        conn.commit()
+        from backend.modules.audit.audit_service import AuditService
+        AuditService.record_audit(
+            "UPDATE_ORDER_STATUS", "orders", str(order_id), uid, user.get("email", ""), role,
+            {"status": old_status}, {"status": new_status},
+            request.client.host if request and request.client else "",
+            request.headers.get("user-agent", "") if request else ""
+        )
+        return {"success": True, "message": f"Đã cập nhật trạng thái đơn {order['order_code']} sang '{new_status}'.", "data": {"id": order_id, "status": new_status}}
+    finally:
+        conn.close()
+
+
+@router.get("/customers")
+def list_customers(user: dict = Depends(get_current_user)):
+    """Lấy danh sách khách hàng phục vụ chọn khách khi tạo đơn và quản lý CSKH."""
+    conn = get_db_connection()
+    cursor = conn.cursor()
+    try:
+        role = (user.get("role") or "user").lower()
+        uid = int(user.get("sub", 0))
+        if role in ("admin", "manager"):
+            cursor.execute("SELECT id, name, email, phone, city, segment, total_spent, orders_count FROM customers ORDER BY id DESC")
+        else:
+            cursor.execute("SELECT id, name, email, phone, city, segment, total_spent, orders_count FROM customers WHERE user_id = ? OR id = 1 ORDER BY id DESC", (uid,))
+        rows = _normalize_rows(cursor.fetchall())
+        for r in rows:
+            r["total_spent"] = float(r.get("total_spent", 0.0) or 0.0)
+            r["orders_count"] = int(r.get("orders_count", 0) or 0)
+        return {"success": True, "data": rows}
+    finally:
+        conn.close()
+
+
+@router.post("/customers")
+def create_customer(req: CustomerUpsertRequest, user: dict = Depends(get_current_user)):
+    """Thêm khách hàng mới."""
+    name_clean = req.name.strip()
+    email_clean = req.email.strip().lower()
+    if not name_clean or not email_clean:
+        raise HTTPException(status_code=400, detail="Tên và Email khách hàng không được để trống!")
+
+    conn = get_db_connection()
+    cursor = conn.cursor()
+    try:
+        cursor.execute("SELECT id FROM customers WHERE email = ?", (email_clean,))
+        if cursor.fetchone():
+            raise HTTPException(status_code=400, detail="Email khách hàng này đã tồn tại trong hệ thống!")
+
+        uid = int(user.get("sub", 1))
+        cust_id = execute_insert_and_get_id(cursor, """
+            INSERT INTO customers (name, email, phone, city, segment, total_spent, orders_count, user_id)
+            VALUES (?, ?, ?, ?, 'New', 0, 0, ?)
+        """, (name_clean, email_clean, (req.phone or "").strip(), (req.city or "").strip(), uid))
+        conn.commit()
+        return {"success": True, "message": f"Đã thêm khách hàng '{name_clean}' thành công!", "data": {"id": cust_id}}
+    finally:
+        conn.close()
+
+
+@router.put("/customers/{customer_id}")
+def update_customer(customer_id: int, req: CustomerUpsertRequest, user: dict = Depends(get_current_user)):
+    """Cập nhật thông tin khách hàng."""
+    name_clean = req.name.strip()
+    email_clean = req.email.strip().lower()
+    if not name_clean or not email_clean:
+        raise HTTPException(status_code=400, detail="Tên và Email khách hàng không được để trống!")
+
+    conn = get_db_connection()
+    cursor = conn.cursor()
+    try:
+        cursor.execute("SELECT id, user_id FROM customers WHERE id = ?", (customer_id,))
+        cust = _normalize_row(cursor.fetchone())
+        if not cust:
+            raise HTTPException(status_code=404, detail="Không tìm thấy khách hàng.")
+
+        role = (user.get("role") or "user").lower()
+        uid = int(user.get("sub", 0))
+        if role not in ("admin", "manager") and cust.get("user_id") != uid:
+            raise HTTPException(status_code=403, detail="Bạn không có quyền sửa thông tin khách hàng này.")
+
+        cursor.execute("SELECT id FROM customers WHERE email = ? AND id <> ?", (email_clean, customer_id))
+        if cursor.fetchone():
+            raise HTTPException(status_code=400, detail="Email này đang được dùng cho khách hàng khác!")
+
+        cursor.execute("""
+            UPDATE customers
+            SET name = ?, email = ?, phone = ?, city = ?
+            WHERE id = ?
+        """, (name_clean, email_clean, (req.phone or "").strip(), (req.city or "").strip(), customer_id))
+        conn.commit()
+        return {"success": True, "message": "Đã cập nhật thông tin khách hàng thành công!"}
+    finally:
+        conn.close()

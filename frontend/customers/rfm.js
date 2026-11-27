@@ -272,19 +272,19 @@ function renderCustomersTable(customers) {
       <tr>
         <td style="font-weight:700; color:var(--text-secondary); text-align:center;">#${idx + 1}</td>
         <td>
-          <div style="font-weight:700; color:var(--text-primary); font-size:13.5px;">${c.name}</div>
+          <div style="font-weight:700; color:var(--text-primary); font-size:13.5px;">${escapeHtml(c.name)}</div>
           <div style="font-size:12px; color:var(--text-muted); margin-top:2px; display:flex; align-items:center; gap:8px;">
-            <span><i class="fa-solid fa-phone" style="font-size:10px; color:var(--accent-primary);"></i> ${c.phone || 'N/A'}</span>
+            <span><i class="fa-solid fa-phone" style="font-size:10px; color:var(--accent-primary);"></i> ${escapeHtml(c.phone || 'N/A')}</span>
             <span>•</span>
-            <span><i class="fa-solid fa-envelope" style="font-size:10px;"></i> ${c.email || 'N/A'}</span>
+            <span><i class="fa-solid fa-envelope" style="font-size:10px;"></i> ${escapeHtml(c.email || 'N/A')}</span>
           </div>
         </td>
         <td>
-          <span style="font-weight:500; color:var(--text-secondary);"><i class="fa-solid fa-location-dot" style="font-size:11px; color:#94a3b8; margin-right:4px;"></i>${c.city || 'Toàn quốc'}</span>
+          <span style="font-weight:500; color:var(--text-secondary);"><i class="fa-solid fa-location-dot" style="font-size:11px; color:#94a3b8; margin-right:4px;"></i>${escapeHtml(c.city || 'Toàn quốc')}</span>
         </td>
         <td>
           <span class="badge-tag" style="background:${cfg.color}15; color:${cfg.color}; border:1px solid ${cfg.color}40; font-weight:700; font-size:11px; padding:3px 9px;">
-            <i class="fa-solid ${cfg.icon}" style="margin-right:4px;"></i>${c.segment}
+            <i class="fa-solid ${cfg.icon}" style="margin-right:4px;"></i>${escapeHtml(c.segment)}
           </span>
         </td>
         <td>
@@ -298,12 +298,18 @@ function renderCustomersTable(customers) {
         </td>
         <td style="text-align:center;">
           <div style="display:inline-flex; gap:6px;">
-            <button class="btn btn-secondary" style="padding:6px 12px; min-height:34px; font-size:12px; border-radius:6px; font-weight:600; display:inline-flex; align-items:center; gap:5px;" 
-                    onclick="actionCallCustomer('${c.name}', '${c.phone}')" title="Sao chép SĐT gọi CSKH">
+            <button class="btn btn-secondary" style="padding:6px 10px; min-height:34px; font-size:12px; border-radius:6px; font-weight:600; display:inline-flex; align-items:center; gap:5px;" 
+                    onclick="openCustomerModal(${Number(c.id)})" title="Sửa thông tin khách hàng">
+              <i class="fa-solid fa-pen" style="color:#2563eb;"></i> Sửa
+            </button>
+            <button class="btn btn-secondary" style="padding:6px 10px; min-height:34px; font-size:12px; border-radius:6px; font-weight:600; display:inline-flex; align-items:center; gap:5px;" 
+                    data-name="${escapeHtml(c.name || '')}" data-phone="${escapeHtml(c.phone || '')}"
+                    onclick="actionCallCustomer(this.dataset.name, this.dataset.phone)" title="Sao chép SĐT gọi CSKH">
               <i class="fa-solid fa-phone" style="color:var(--accent-primary);"></i> Gọi
             </button>
-            <button class="btn btn-secondary" style="padding:6px 12px; min-height:34px; font-size:12px; border-radius:6px; font-weight:600; display:inline-flex; align-items:center; gap:5px;" 
-                    onclick="actionSendOffer('${c.name}', '${c.segment}')" title="Gửi mã ưu đãi / voucher">
+            <button class="btn btn-secondary" style="padding:6px 10px; min-height:34px; font-size:12px; border-radius:6px; font-weight:600; display:inline-flex; align-items:center; gap:5px;" 
+                    data-name="${escapeHtml(c.name || '')}" data-seg="${escapeHtml(c.segment || '')}"
+                    onclick="actionSendOffer(this.dataset.name, this.dataset.seg)" title="Gửi mã ưu đãi / voucher">
               <i class="fa-solid fa-gift" style="color:${cfg.color};"></i> ${cfg.actionText}
             </button>
           </div>
@@ -311,6 +317,64 @@ function renderCustomersTable(customers) {
       </tr>
     `;
   }).join('');
+}
+
+let editingCustomerId = null;
+
+function openCustomerModal(customerId = null) {
+  editingCustomerId = customerId ? Number(customerId) : null;
+  const modal = document.getElementById('customer-modal');
+  const titleEl = document.getElementById('customer-modal-title');
+  if (!modal) return;
+
+  if (editingCustomerId) {
+    const cust = allCustomers.find(x => Number(x.id) === editingCustomerId);
+    if (!cust) return;
+    if (titleEl) titleEl.innerHTML = '<i class="fa-solid fa-user-pen" style="color:#2563eb; margin-right:8px;"></i>Cập Nhật Khách Hàng';
+    document.getElementById('cust-name').value = cust.name || '';
+    document.getElementById('cust-email').value = cust.email || '';
+    document.getElementById('cust-phone').value = cust.phone || '';
+    document.getElementById('cust-city').value = cust.city || '';
+  } else {
+    if (titleEl) titleEl.innerHTML = '<i class="fa-solid fa-user-plus" style="color:#2563eb; margin-right:8px;"></i>Thêm Khách Hàng Mới';
+    document.getElementById('cust-name').value = '';
+    document.getElementById('cust-email').value = '';
+    document.getElementById('cust-phone').value = '';
+    document.getElementById('cust-city').value = '';
+  }
+  modal.style.display = 'flex';
+}
+
+function closeCustomerModal() {
+  editingCustomerId = null;
+  const modal = document.getElementById('customer-modal');
+  if (modal) modal.style.display = 'none';
+}
+
+async function saveCustomer() {
+  const name = document.getElementById('cust-name').value.trim();
+  const email = document.getElementById('cust-email').value.trim();
+  const phone = document.getElementById('cust-phone').value.trim();
+  const city = document.getElementById('cust-city').value.trim();
+  try {
+    const isEdit = editingCustomerId !== null;
+    const url = isEdit ? `/api/revenue/customers/${editingCustomerId}` : '/api/revenue/customers';
+    const method = isEdit ? 'PUT' : 'POST';
+    const res = await apiRequest(url, { method, body: JSON.stringify({ name, email, phone, city }) });
+    if (res.success) {
+      showToast(res.message, 'success');
+      closeCustomerModal();
+      const refresh = await apiRequest('/api/revenue/rfm');
+      if (refresh.success && refresh.data) {
+        allSegments = refresh.data.segments || [];
+        allCustomers = refresh.data.customers || refresh.data.topCustomers || [];
+        renderSegmentCards(allSegments);
+        applyCustomerFilter();
+      }
+    }
+  } catch (err) {
+    showToast('Không thể lưu khách hàng: ' + err.message, 'error');
+  }
 }
 
 function actionCallCustomer(name, phone) {

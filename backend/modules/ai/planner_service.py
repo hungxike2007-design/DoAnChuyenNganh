@@ -19,12 +19,12 @@ from backend.modules.dashboard.analytics_service import AnalyticsService
 
 class PlannerService:
     @staticmethod
-    def get_baseline_data(days: int = 30, user_id: int = None) -> dict:
+    def get_baseline_data(days: int = 30, user_id: int | None = None) -> dict:
         """Lấy dữ liệu cơ sở thực tế của doanh nghiệp phục vụ bài toán lập kế hoạch."""
         return AnalyticsService.get_planning_baseline(days, user_id=user_id)
 
     @staticmethod
-    def generate_goal_plan(target_revenue: float, days: int = 30, user_id: int = None) -> dict:
+    def generate_goal_plan(target_revenue: float, days: int = 30, user_id: int | None = None) -> dict:
         """
         Phân rã mục tiêu doanh thu bằng mô hình toán kinh tế kết hợp tư vấn chiến lược từ Gemini AI.
         """
@@ -135,25 +135,27 @@ Hãy xây dựng bản Kế Hoạch Chiến Lược Phân Rã Mục Tiêu Doanh 
         }
 
     @staticmethod
-    def get_plan_history(limit: int = 10, user_id: int = None) -> list:
+    def get_plan_history(limit: int = 10, user_id: int | None = None) -> list:
         """Lấy danh sách các kế hoạch doanh thu đã lập gần đây."""
+        from backend.config.db import DB_TYPE
         conn = get_db_connection()
         cursor = conn.cursor()
+        paginate = "OFFSET 0 ROWS FETCH NEXT ? ROWS ONLY" if DB_TYPE == "mssql" else "LIMIT ? OFFSET 0"
         if user_id:
-            cursor.execute("""
+            cursor.execute(f"""
                 SELECT id, title, strategy_type, ai_response, metrics_context, created_at
                 FROM ai_strategy_logs
                 WHERE strategy_type = 'goal_plan' AND created_by = ?
                 ORDER BY id DESC
-                OFFSET 0 ROWS FETCH NEXT ? ROWS ONLY
+                {paginate}
             """, (user_id, limit))
         else:
-            cursor.execute("""
+            cursor.execute(f"""
                 SELECT id, title, strategy_type, ai_response, metrics_context, created_at
                 FROM ai_strategy_logs
                 WHERE strategy_type = 'goal_plan'
                 ORDER BY id DESC
-                OFFSET 0 ROWS FETCH NEXT ? ROWS ONLY
+                {paginate}
             """, (limit,))
         rows = [dict(r) for r in cursor.fetchall()]
         conn.close()

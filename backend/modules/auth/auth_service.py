@@ -84,8 +84,11 @@ class AuthService:
         conn.commit()
 
         cursor.execute("SELECT id, full_name, email, role, created_at FROM users WHERE id = ?", (user_id,))
-        user_row = dict(cursor.fetchone())
+        row = cursor.fetchone()
         conn.close()
+        if not row:
+            raise RuntimeError("Không thể truy xuất tài khoản vừa tạo.")
+        user_row = dict(row)
 
         token = create_access_token({
             "sub": str(user_row["id"]),
@@ -174,12 +177,20 @@ class AuthService:
         conn = get_db_connection()
         cursor = conn.cursor()
 
-        cursor.execute("""
-            SELECT * FROM password_resets
-            WHERE email = ? AND otp_code = ? AND is_used = 0
-            ORDER BY id DESC
-            LIMIT 1
-        """, (email_clean, otp_code.strip()))
+        from backend.config.db import DB_TYPE
+        if DB_TYPE == "mssql":
+            cursor.execute("""
+                SELECT TOP 1 * FROM password_resets
+                WHERE email = ? AND otp_code = ? AND is_used = 0
+                ORDER BY id DESC
+            """, (email_clean, otp_code.strip()))
+        else:
+            cursor.execute("""
+                SELECT * FROM password_resets
+                WHERE email = ? AND otp_code = ? AND is_used = 0
+                ORDER BY id DESC
+                LIMIT 1
+            """, (email_clean, otp_code.strip()))
         record = cursor.fetchone()
 
         if not record:
@@ -187,7 +198,7 @@ class AuthService:
             raise ValueError("Mã xác thực OTP không đúng hoặc đã qua sử dụng.")
 
         now_str = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
-        if now_str > record["expires_at"]:
+        if now_str > str(record["expires_at"])[:19]:
             conn.close()
             raise ValueError("Mã xác thực đã hết hạn (chỉ có hiệu lực trong 15 phút).")
 
@@ -199,7 +210,57 @@ class AuthService:
         return True
 
     @staticmethod
-    def get_user_by_id(user_id: int) -> dict:
+    def create_user_by_admin(full_name: str, email: str, password: str, role: str = "sales") -> dict:
+        email_clean = email.strip().lower()
+        role_clean = (role or "user").strip().lower()
+        if role_clean not in {"admin", "manager", "sales", "user"}:
+            raise ValueError("Vai trò không hợp lệ! Chỉ cho phép: admin, manager, sales, user.")
+        if len(password) < 6:
+            raise ValueError("Mật khẩu phải có ít nhất 6 ký tự.")
+
+        conn = get_db_connection()
+        cursor = conn.cursor()
+        cursor.execute("SELECT id FROM users WHERE email = ?", (email_clean,))
+        if cursor.fetchone():
+            conn.close()
+            raise ValueError("Email này đã được sử dụng.")
+
+        pw_hash = hash_password(password)
+        user_id = execute_insert_and_get_id(cursor,
+            "INSERT INTO users (full_name, email, password_hash, role) VALUES (?, ?, ?, ?)",
+            (full_name.strip(), email_clean, pw_hash, role_clean)
+        )
+        conn.commit()
+        cursor.execute("SELECT id, full_name, email, role, created_at FROM users WHERE id = ?", (user_id,))
+        row = cursor.fetchone()
+        conn.close()
+        if not row:
+            raise RuntimeError("Không thể truy xuất tài khoản vừa tạo.")
+        return dict(row)
+
+    @staticmethod
+    def change_password(user_id: int, old_password: str, new_password: str) -> bool:
+        if len(new_password) < 6:
+            raise ValueError("Mật khẩu mới phải có ít nhất 6 ký tự.")
+        if old_password == new_password:
+            raise ValueError("Mật khẩu mới phải khác mật khẩu hiện tại.")
+
+        conn = get_db_connection()
+        cursor = conn.cursor()
+        cursor.execute("SELECT id, password_hash FROM users WHERE id = ?", (user_id,))
+        user_row = cursor.fetchone()
+        if not user_row or not verify_password(old_password, user_row["password_hash"]):
+            conn.close()
+            raise ValueError("Mật khẩu hiện tại không chính xác.")
+
+        new_hash = hash_password(new_password)
+        cursor.execute("UPDATE users SET password_hash = ? WHERE id = ?", (new_hash, user_id))
+        conn.commit()
+        conn.close()
+        return True
+
+    @staticmethod
+    def get_user_by_id(user_id: int) -> dict | None:
         conn = get_db_connection()
         cursor = conn.cursor()
         cursor.execute("SELECT id, full_name, email, role, avatar_url, created_at FROM users WHERE id = ?", (user_id,))

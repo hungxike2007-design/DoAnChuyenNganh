@@ -17,7 +17,7 @@ from backend.modules.dashboard.analytics_service import AnalyticsService
 
 class GeminiService:
     @staticmethod
-    def generate_executive_summary(user_id: int = None) -> dict:
+    def generate_executive_summary(user_id: int | None = None) -> dict:
         context = AnalyticsService.get_context_for_ai(user_id=user_id)
         kpis = context["kpis"]
         channels = context["channels"]
@@ -83,7 +83,7 @@ Hãy phân tích theo cấu trúc sau:
         }
 
     @staticmethod
-    def generate_pricing_and_bundle_strategy(user_id: int = None) -> dict:
+    def generate_pricing_and_bundle_strategy(user_id: int | None = None) -> dict:
         context = AnalyticsService.get_context_for_ai(user_id=user_id)
         alerts = context["inventory_alerts"]
         top_products = context["top_products"]
@@ -142,7 +142,7 @@ Hãy xây dựng chiến lược tối ưu:
         }
 
     @staticmethod
-    def generate_revenue_goal_plan(target_revenue: float, days: int = 30, user_id: int = None) -> dict:
+    def generate_revenue_goal_plan(target_revenue: float, days: int = 30, user_id: int | None = None) -> dict:
         baseline = AnalyticsService.get_planning_baseline(days, user_id=user_id)
 
         baseline_rev = float(baseline.get("baselineRevenue", 0.0))
@@ -257,24 +257,61 @@ Hãy xây dựng bản Kế Hoạch Chiến Lược Phân Rã Mục Tiêu Doanh 
         }
 
     @staticmethod
-    def chat_copilot(user_query: str, history: list = None, analytics_user_id: int = None, chat_user_id: int = None, user_id: int = None) -> dict:
+    def chat_copilot(user_query: str, history: list | None = None, analytics_user_id: int | None = None, chat_user_id: int | None = None, user_id: int | None = None, user_role: str = "admin") -> dict:
         # Tương thích ngược: nếu truyền user_id cũ
         if chat_user_id is None and user_id is not None:
             chat_user_id = user_id
         if analytics_user_id is None and user_id is not None:
             analytics_user_id = user_id
-        context = AnalyticsService.get_context_for_ai(user_id=analytics_user_id)
-        kpis = context["kpis"]
+
+        role_clean = (user_role or "user").lower()
+        is_staff = role_clean in ("sales", "user")
+        kpis = AnalyticsService.get_kpis(60, user_id=analytics_user_id)
+
+        def tool_get_kpis(days: int = 30) -> dict:
+            """Lấy chỉ số KPI tổng quan (doanh thu, lợi nhuận gộp, số đơn, AOV, tỷ lệ hủy) trong `days` ngày gần nhất (7..365)."""
+            safe_days = max(1, min(int(days or 30), 365))
+            return AnalyticsService.get_kpis(safe_days, user_id=analytics_user_id)
+
+        def tool_get_channels(days: int = 60) -> list:
+            """Lấy doanh thu và số đơn hàng theo từng kênh bán lẻ (Shopee, TikTok Shop, Cửa hàng trực tiếp, Website)."""
+            safe_days = max(1, min(int(days or 60), 365))
+            return AnalyticsService.get_channel_breakdown(safe_days, user_id=analytics_user_id)
+
+        def tool_get_products_and_inventory(limit: int = 8, stock_threshold: int = 40) -> dict:
+            """Tra cứu Top sản phẩm bán chạy nhất và các sản phẩm sắp hết / tồn kho dưới ngưỡng."""
+            safe_limit = max(1, min(int(limit or 8), 25))
+            safe_thresh = max(1, min(int(stock_threshold or 40), 500))
+            top_products = AnalyticsService.get_top_products(safe_limit, user_id=analytics_user_id)
+            alerts = AnalyticsService.get_inventory_alerts(safe_thresh, user_id=analytics_user_id)
+            if is_staff:
+                for p in top_products:
+                    p.pop("cost_price", None)
+                    p.pop("total_profit", None)
+                for a in alerts:
+                    a.pop("cost_price", None)
+            return {"top_products": top_products, "inventory_alerts": alerts}
+
+        def tool_get_rfm_summary() -> dict:
+            """Lấy thống kê phân khúc khách hàng RFM (VIP, Loyal, Potential, At-Risk, New). Chỉ khả dụng cho Admin/Manager."""
+            if is_staff:
+                return {"error": "Tài khoản nhân viên/người dùng không có quyền xem báo cáo phân khúc RFM toàn hệ thống."}
+            data = AnalyticsService.get_customer_segments(user_id=analytics_user_id)
+            return {"segments": data.get("segments", []), "topCustomers": (data.get("topCustomers") or [])[:5]}
 
         system_instruction = f"""
 Bạn là Trợ lý AI Phân tích Doanh thu & Tối ưu Chiến lược (AI Business Copilot).
-Bạn có quyền truy cập trực tiếp vào số liệu thực tế của cửa hàng:
-- Tổng doanh thu 60 ngày qua: {kpis['totalRevenue']:,.0f} VNĐ
+Số liệu tổng quan 60 ngày gần nhất của phạm vi hiện tại:
+- Tổng doanh thu: {kpis['totalRevenue']:,.0f} VNĐ
 - Lợi nhuận gộp: {kpis['grossProfit']:,.0f} VNĐ ({kpis['profitMargin']}%)
 - Đơn hàng: {kpis['totalOrders']} đơn ({kpis['completedOrders']} thành công)
 - AOV: {kpis['aov']:,.0f} VNĐ
 
-Nhiệm vụ: Trả lời ngắn gọn, thực tế, dựa trên số liệu của cửa hàng, xưng hô lịch thiệp, hỗ trợ người quản lý ra quyết định kinh doanh chuẩn xác.
+<rules>
+- Luôn gọi các công cụ (tools) được cung cấp để tra cứu số liệu chi tiết theo kênh, sản phẩm, tồn kho hoặc RFM trước khi trả lời câu hỏi chuyên sâu.
+- Chỉ trả lời dựa trên số liệu thực tế nhận được từ context hoặc tools; không bịa đặt con số.
+- Trả lời ngắn gọn, mạch lạc bằng tiếng Việt, xưng hô lịch thiệp.
+</rules>
 """
 
         history_text = ""
@@ -283,13 +320,20 @@ Nhiệm vụ: Trả lời ngắn gọn, thực tế, dựa trên số liệu c�
                 history_text += f"{item.get('sender', 'user')}: {item.get('message', '')}\n"
 
         prompt = f"""
-Lịch sử trao đổi gần nhất:
+<history>
 {history_text}
-
-Người dùng hỏi: "{user_query}"
+</history>
+<user_prompt>
+{user_query}
+</user_prompt>
 """
 
-        ai_text = generate_ai_response(prompt, system_instruction)
+        copilot_tools = [tool_get_kpis, tool_get_channels, tool_get_products_and_inventory, tool_get_rfm_summary]
+        try:
+            ai_text = generate_ai_response(prompt, system_instruction, tools=copilot_tools)
+        except Exception:
+            # Fallback nếu model hoặc quota không hỗ trợ tools ở thời điểm gọi
+            ai_text = generate_ai_response(prompt, system_instruction)
 
         # Lưu tin nhắn vào CSDL theo tài khoản người dùng
         if chat_user_id:
@@ -364,7 +408,7 @@ Người dùng hỏi: "{user_query}"
             return False
 
     @staticmethod
-    def get_strategy_history(limit: int = 10, user_id: int = None) -> list:
+    def get_strategy_history(limit: int = 10, user_id: int | None = None) -> list:
         from backend.config.db import DB_TYPE
         conn = get_db_connection()
         cursor = conn.cursor()
@@ -405,7 +449,7 @@ Người dùng hỏi: "{user_query}"
         return rows
 
     @staticmethod
-    def generate_marketing_campaign(product_data: dict, target_audience: str = None, campaign_goal: str = "sales_boost", tone: str = "trendy") -> dict:
+    def generate_marketing_campaign(product_data: dict, target_audience: str | None = None, campaign_goal: str | None = "sales_boost", tone: str | None = "trendy") -> dict:
         product_name = product_data.get("name", "Sản phẩm")
         category = product_data.get("category", "Bán lẻ")
         price = product_data.get("price", 0)
@@ -417,7 +461,7 @@ Người dùng hỏi: "{user_query}"
             "clearance": "Xả hàng tồn kho nhanh, giảm giá sốc có giới hạn thời gian",
             "brand_launch": "Ra mắt sản phẩm mới, xây dựng độ nhận diện thương hiệu và sự hào hứng"
         }
-        goal_desc = goal_labels.get(campaign_goal, goal_labels["sales_boost"])
+        goal_desc = goal_labels.get(campaign_goal or "sales_boost", goal_labels["sales_boost"])
         
         tone_labels = {
             "trendy": "Hài hước, bắt trend TikTok Gen Z, câu từ dí dỏm, năng động",
@@ -425,7 +469,7 @@ Người dùng hỏi: "{user_query}"
             "fomo": "Gấp gáp, kích thích tâm lý sợ bỏ lỡ cơ hội (FOMO), khan hiếm số lượng",
             "storytelling": "Kể chuyện cảm xúc, đồng cảm sâu sắc với khó khăn của khách hàng"
         }
-        tone_desc = tone_labels.get(tone, tone_labels["trendy"])
+        tone_desc = tone_labels.get(tone or "trendy", tone_labels["trendy"])
         
         system_instruction = (
             "Bạn là Giám đốc Sáng tạo và Chuyên gia Marketing Đa kênh (TikTok Shop, Facebook Ads, E-commerce). "

@@ -24,10 +24,10 @@ try:
 except ImportError:
     pyodbc = None
 
-if hasattr(sys.stdout, "reconfigure"):
-    sys.stdout.reconfigure(encoding="utf-8")
-if hasattr(sys.stderr, "reconfigure"):
-    sys.stderr.reconfigure(encoding="utf-8")
+for _stream in (sys.stdout, sys.stderr):
+    _reconfigure = getattr(_stream, "reconfigure", None)
+    if callable(_reconfigure):
+        _reconfigure(encoding="utf-8")
 
 ROOT_DIR = Path(__file__).resolve().parent.parent.parent
 load_dotenv(ROOT_DIR / ".env")
@@ -246,7 +246,9 @@ def init_db():
     """Khởi tạo cấu trúc các bảng cho SQLite khi chạy chế độ DB_TYPE=sqlite."""
     if DB_TYPE != "sqlite":
         return
+    import sqlite3
     conn = get_db_connection()
+    assert isinstance(conn, sqlite3.Connection)
     conn.executescript("""
         CREATE TABLE IF NOT EXISTS users (
             id INTEGER PRIMARY KEY AUTOINCREMENT, full_name TEXT NOT NULL, email TEXT UNIQUE NOT NULL,

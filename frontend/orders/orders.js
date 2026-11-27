@@ -4,6 +4,8 @@
  * ==============================================================================
  */
 
+let currentOrdersList = [];
+
 document.addEventListener('DOMContentLoaded', async () => {
   // Remove the panel if an older cached orders page still contains it.
   document.getElementById('order-profit-section')?.remove();
@@ -27,7 +29,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     if (aiBtn) aiBtn.innerHTML = '<i class="fa-solid fa-comments"></i> AI Tư Vấn Mua Hàng';
   }
 
-  await loadOrders();
+  await Promise.all([loadOrders(), loadCustomersSelect()]);
 
   const channelFilter = document.getElementById('filter-channel');
   const statusFilter = document.getElementById('filter-status');
@@ -49,6 +51,21 @@ document.addEventListener('DOMContentLoaded', async () => {
   }
 });
 
+async function loadCustomersSelect() {
+  const selectEl = document.getElementById('modal-order-customer');
+  if (!selectEl) return;
+  try {
+    const res = await apiRequest('/api/revenue/customers');
+    if (res.success && Array.isArray(res.data) && res.data.length > 0) {
+      selectEl.innerHTML = res.data.map(c =>
+        `<option value="${Number(c.id)}">${escapeHtml(c.name)}${c.phone ? ' (' + escapeHtml(c.phone) + ')' : ''}</option>`
+      ).join('');
+    }
+  } catch (err) {
+    console.warn('Không tải được danh sách khách hàng:', err);
+  }
+}
+
 async function loadOrders() {
   const channel = document.getElementById('filter-channel') ? document.getElementById('filter-channel').value : 'All';
   const status = document.getElementById('filter-status') ? document.getElementById('filter-status').value : 'All';
@@ -56,12 +73,13 @@ async function loadOrders() {
   const countBadge = document.getElementById('orders-count-badge');
 
   if (tbody) {
-    tbody.innerHTML = '<tr><td colspan="8" style="text-align:center; padding:24px; color:var(--text-muted);"><i class="fa-solid fa-spinner fa-spin"></i> Đang tải dữ liệu đơn hàng từ SQL Server...</td></tr>';
+    tbody.innerHTML = '<tr><td colspan="9" style="text-align:center; padding:24px; color:var(--text-muted);"><i class="fa-solid fa-spinner fa-spin"></i> Đang tải dữ liệu đơn hàng từ SQL Server...</td></tr>';
   }
 
   try {
     const res = await apiRequest(`/api/revenue/orders?limit=100&channel=${encodeURIComponent(channel)}&status=${encodeURIComponent(status)}`);
     if (res.success && res.data) {
+      currentOrdersList = res.data;
       if (countBadge) countBadge.textContent = `${res.data.length} Đơn Hàng`;
       renderOrdersTable(res.data);
     }
@@ -75,7 +93,7 @@ function renderOrdersTable(orders) {
   if (!tbody) return;
 
   if (orders.length === 0) {
-    tbody.innerHTML = '<tr><td colspan="8" style="text-align:center; padding:30px; color:var(--text-muted);">Không tìm thấy đơn hàng nào phù hợp với bộ lọc.</td></tr>';
+    tbody.innerHTML = '<tr><td colspan="9" style="text-align:center; padding:30px; color:var(--text-muted);">Không tìm thấy đơn hàng nào phù hợp với bộ lọc.</td></tr>';
     return;
   }
 
@@ -102,38 +120,152 @@ function renderOrdersTable(orders) {
     return `
       <tr>
         <td style="font-weight:700; color:var(--accent-primary); font-family:monospace; font-size:13.5px; white-space:nowrap;">
-          ${o.order_code}
+          ${escapeHtml(o.order_code)}
         </td>
-        <td style="max-width:280px;">
-          <div style="font-weight:600; color:#0f172a; font-size:13px; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden;" title="${prodDesc}">
+        <td style="max-width:260px;">
+          <div style="font-weight:600; color:#0f172a; font-size:13px; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden;" title="${escapeHtml(prodDesc)}">
             <i class="fa-solid fa-box-open" style="color:#2563eb; margin-right:6px; font-size:12px;"></i>
-            <span>${prodDesc}</span>
+            <span>${escapeHtml(prodDesc)}</span>
           </div>
         </td>
         <td>
-          <div style="font-weight:600; color:var(--text-primary); font-size:13px;">${o.customer_name || 'Khách vãng lai'}</div>
-          <small style="color:var(--text-muted); font-size:11px;">${o.customer_phone || ''}</small>
+          <div style="font-weight:600; color:var(--text-primary); font-size:13px;">${escapeHtml(o.customer_name || 'Khách vãng lai')}</div>
+          <small style="color:var(--text-muted); font-size:11px;">${escapeHtml(o.customer_phone || '')}</small>
         </td>
         <td>
           <span style="display:inline-flex; align-items:center; gap:6px; color:${ch.color}; font-weight:600; font-size:12.5px;">
-            <i class="fa-solid ${ch.icon}"></i> ${o.channel}
+            <i class="fa-solid ${ch.icon}"></i> ${escapeHtml(o.channel)}
           </span>
         </td>
         <td style="color:var(--text-muted); font-size:12px;">
-          ${o.payment_method || 'COD'}
+          ${escapeHtml(o.payment_method || 'COD')}
         </td>
         <td style="color:var(--text-secondary); font-size:12px; white-space:nowrap;">
-          ${o.order_date || 'N/A'}
+          ${escapeHtml(o.order_date || 'N/A')}
         </td>
         <td>
-          <span class="badge-tag ${st.class}">${st.label}</span>
+          <span class="badge-tag ${st.class}">${escapeHtml(st.label)}</span>
         </td>
         <td style="font-weight:700; color:#16a34a; text-align:right; font-family:var(--font-mono); font-size:14px; white-space:nowrap;">
           ${formatVND(o.net_amount)}
         </td>
+        <td style="text-align:center; white-space:nowrap;">
+          <div style="display:inline-flex; align-items:center; gap:6px;">
+            <button type="button" class="btn btn-secondary" onclick="openOrderDetail(${Number(o.id)})" style="padding:4px 8px; font-size:11.5px;" title="Xem chi tiết">
+              <i class="fa-solid fa-eye"></i>
+            </button>
+            <select onchange="changeOrderStatus(${Number(o.id)}, '${escapeHtml(o.status)}', this)" style="padding:4px 6px; font-size:11.5px; border:1px solid #cbd5e1; border-radius:6px; background:#fff; color:#0f172a;">
+              <option value="processing" ${o.status === 'processing' ? 'selected' : ''}>Đang xử lý</option>
+              <option value="shipping" ${o.status === 'shipping' ? 'selected' : ''}>Đang giao</option>
+              <option value="completed" ${o.status === 'completed' ? 'selected' : ''}>Hoàn thành</option>
+              <option value="cancelled" ${o.status === 'cancelled' ? 'selected' : ''}>Đã hủy</option>
+              <option value="refunded" ${o.status === 'refunded' ? 'selected' : ''}>Hoàn tiền</option>
+            </select>
+          </div>
+        </td>
       </tr>
     `;
   }).join('');
+}
+
+async function openOrderDetail(orderId) {
+  const modal = document.getElementById('order-detail-modal');
+  const titleEl = document.getElementById('order-detail-title');
+  const bodyEl = document.getElementById('order-detail-body');
+  if (!modal || !bodyEl) return;
+
+  bodyEl.innerHTML = '<p style="color:#64748b;">Đang tải chi tiết đơn hàng...</p>';
+  modal.style.display = 'flex';
+  try {
+    const res = await apiRequest(`/api/revenue/orders/${orderId}`);
+    if (!res.success || !res.data) return;
+    const o = res.data;
+    if (titleEl) titleEl.textContent = `Chi Tiết Đơn Hàng ${o.order_code}`;
+    const itemsHtml = (o.items || []).map(it => `
+      <tr>
+        <td>${escapeHtml(it.product_name || 'Sản phẩm')} <small style="color:#64748b;">(${escapeHtml(it.sku || '')})</small></td>
+        <td style="text-align:center;">${Number(it.quantity)}</td>
+        <td style="text-align:right;">${formatVND(it.unit_price)}</td>
+        <td style="text-align:right; font-weight:700;">${formatVND(it.total_price)}</td>
+      </tr>
+    `).join('');
+    bodyEl.innerHTML = `
+      <div style="display:grid; grid-template-columns:1fr 1fr; gap:10px; font-size:13px; margin-bottom:14px; background:#f8fafc; padding:12px; border-radius:8px;">
+        <div><strong>Khách hàng:</strong> ${escapeHtml(o.customer_name || 'Khách lẻ')}</div>
+        <div><strong>Kênh bán:</strong> ${escapeHtml(o.channel)}</div>
+        <div><strong>Thanh toán:</strong> ${escapeHtml(o.payment_method)}</div>
+        <div><strong>Ngày đặt:</strong> ${escapeHtml(o.order_date)}</div>
+      </div>
+      <table class="custom-table" style="margin-bottom:14px;">
+        <thead><tr><th>Sản phẩm</th><th style="text-align:center;">SL</th><th style="text-align:right;">Đơn giá</th><th style="text-align:right;">Thành tiền</th></tr></thead>
+        <tbody>${itemsHtml}</tbody>
+      </table>
+      <div style="text-align:right; font-size:13.5px; line-height:1.8;">
+        <div>Tạm tính: <strong>${formatVND(o.total_amount)}</strong></div>
+        <div>Giảm giá: <strong>-${formatVND(o.discount_amount)}</strong></div>
+        <div style="font-size:15px; color:#16a34a;">Khách thanh toán: <strong>${formatVND(o.net_amount)}</strong></div>
+      </div>
+    `;
+  } catch (err) {
+    bodyEl.innerHTML = `<p style="color:#dc2626;">${escapeHtml(err.message)}</p>`;
+  }
+}
+
+function closeOrderDetailModal() {
+  const modal = document.getElementById('order-detail-modal');
+  if (modal) modal.style.display = 'none';
+}
+
+async function changeOrderStatus(orderId, oldStatus, selectEl) {
+  const newStatus = selectEl.value;
+  if (newStatus === oldStatus) return;
+  if (newStatus === 'cancelled' || newStatus === 'refunded') {
+    const ok = await showConfirmModal({
+      title: 'Xác Nhận Hủy / Hoàn Đơn',
+      message: 'Đơn chuyển sang Hủy/Hoàn sẽ tự động cộng lại tồn kho sản phẩm và cập nhật chi tiêu khách hàng. Tiếp tục?',
+      confirmText: 'Xác Nhận',
+      type: 'danger'
+    });
+    if (!ok) {
+      selectEl.value = oldStatus;
+      return;
+    }
+  }
+  try {
+    const res = await apiRequest(`/api/revenue/orders/${orderId}/status`, {
+      method: 'PATCH',
+      body: JSON.stringify({ status: newStatus })
+    });
+    if (res.success) {
+      showToast(res.message, 'success');
+      await loadOrders();
+    }
+  } catch (err) {
+    selectEl.value = oldStatus;
+    showToast('Không thể cập nhật trạng thái: ' + err.message, 'error');
+  }
+}
+
+function exportOrdersCsv() {
+  if (!currentOrdersList || currentOrdersList.length === 0) {
+    showToast('Không có dữ liệu đơn hàng để xuất!', 'warning');
+    return;
+  }
+  const csvEsc = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`;
+  const headers = ['Ma Don', 'San Pham', 'Khach Hang', 'SDT', 'Kenh Ban', 'Thanh Toan', 'Thoi Gian', 'Trang Thai', 'Doanh Thu Thuan'];
+  const rows = currentOrdersList.map(o => [
+    o.order_code, o.product_summary, o.customer_name, o.customer_phone,
+    o.channel, o.payment_method, o.order_date, o.status, o.net_amount
+  ].map(csvEsc).join(','));
+  const csv = '\uFEFF' + headers.map(csvEsc).join(',') + '\n' + rows.join('\n');
+  const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+  const link = document.createElement('a');
+  link.href = URL.createObjectURL(blob);
+  link.download = 'danh_sach_don_hang.csv';
+  document.body.appendChild(link);
+  link.click();
+  document.body.removeChild(link);
+  showToast('Đã xuất danh sách đơn hàng CSV!', 'success');
 }
 
 /* ==============================================================================
@@ -145,6 +277,7 @@ function openCreateOrderModal() {
   const nameInput = document.getElementById('modal-order-product-name');
   const priceInput = document.getElementById('modal-order-price');
   const qtyInput = document.getElementById('modal-order-qty');
+  const discountInput = document.getElementById('modal-order-discount');
   const totalPreview = document.getElementById('modal-order-total-preview');
 
   if (!modal) return;
@@ -153,6 +286,7 @@ function openCreateOrderModal() {
   if (nameInput) nameInput.value = '';
   if (priceInput) priceInput.value = '';
   if (qtyInput) qtyInput.value = '1';
+  if (discountInput) discountInput.value = '0';
   if (totalPreview) totalPreview.textContent = '0 ₫';
 
   modal.style.display = 'flex';
@@ -167,19 +301,23 @@ function closeCreateOrderModal() {
 function updateModalProductPrice() {
   const priceInput = document.getElementById('modal-order-price');
   const qtyInput = document.getElementById('modal-order-qty');
+  const discountInput = document.getElementById('modal-order-discount');
   const totalPreview = document.getElementById('modal-order-total-preview');
   if (!priceInput || !qtyInput || !totalPreview) return;
 
   const price = parseFloat(priceInput.value) || 0;
   const qty = parseInt(qtyInput.value) || 1;
-  totalPreview.textContent = formatVND(price * qty);
+  const discount = parseFloat(discountInput?.value) || 0;
+  totalPreview.textContent = formatVND(Math.max(0, price * qty - discount));
 }
 
 async function handleCreateOrderSubmit() {
   const channel = document.getElementById('modal-order-channel').value;
+  const customerId = parseInt(document.getElementById('modal-order-customer')?.value || '1', 10) || 1;
   const productName = (document.getElementById('modal-order-product-name').value || '').trim();
   const unitPrice = parseFloat(document.getElementById('modal-order-price').value) || 0;
   const quantity = parseInt(document.getElementById('modal-order-qty').value) || 1;
+  const discountAmount = parseFloat(document.getElementById('modal-order-discount')?.value) || 0;
   const paymentMethod = document.getElementById('modal-order-payment').value;
 
   if (!productName) {
@@ -195,8 +333,9 @@ async function handleCreateOrderSubmit() {
   try {
     const payload = {
       channel,
-      customerId: 1,
+      customerId,
       paymentMethod,
+      discountAmount,
       items: [{
         productName: productName,
         unitPrice: unitPrice,

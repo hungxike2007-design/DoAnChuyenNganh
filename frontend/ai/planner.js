@@ -262,16 +262,16 @@ async function loadPlanHistory() {
       }
 
       historyList.innerHTML = res.data.map(item => `
-        <div class="history-item-card" onclick="viewHistoryPlan(${item.id})">
+        <div class="history-item-card" onclick="viewHistoryPlan(${Number(item.id)})">
           <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
             <div class="history-item-title">
               <i class="fa-solid fa-bullseye" style="color:var(--accent-primary);"></i>
-              <span>${item.title}</span>
+              <span>${escapeHtml(item.title)}</span>
             </div>
-            <span class="history-item-date">${item.created_at || ''}</span>
+            <span class="history-item-date">${escapeHtml(item.created_at || '')}</span>
           </div>
           <div class="history-item-desc" style="display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden;">
-            ${(item.ai_response || '').replace(/[#*`]/g, '')}
+            ${escapeHtml((item.ai_response || '').replace(/[#*`]/g, ''))}
           </div>
         </div>
       `).join('');
@@ -326,10 +326,10 @@ function formatNumber(num) {
   return num.toString().replace(/\B(?=(\d{3})+(?!\d))/g, '.');
 }
 
-// Render Markdown sang HTML
+// Render Markdown sang HTML (đã escape HTML chống XSS)
 function renderMarkdown(text) {
   if (!text) return '';
-  return text
+  return escapeHtml(text)
     .replace(/^#### (.*$)/gim, '<h4>$1</h4>')
     .replace(/^### (.*$)/gim, '<h3>$1</h3>')
     .replace(/^## (.*$)/gim, '<h2>$1</h2>')
@@ -338,7 +338,7 @@ function renderMarkdown(text) {
     .replace(/^---\s*$/gm, '<hr style="border:none; border-top:1px solid rgba(148,163,184,0.15); margin:18px 0;">')
     .replace(/\*\*(.*?)\*\*/gim, '<strong>$1</strong>')
     .replace(/\*(.*?)\*/gim, '<em>$1</em>')
-    .replace(/^\> (.*$)/gim, '<blockquote style="border-left:3px solid var(--accent-cyan); padding-left:12px; margin:10px 0; color:#cbd5e1;">$1</blockquote>')
+    .replace(/^&gt; (.*$)/gim, '<blockquote style="border-left:3px solid var(--accent-cyan); padding-left:12px; margin:10px 0; color:#cbd5e1;">$1</blockquote>')
     .replace(/^- (.*$)/gim, '<li style="margin-bottom:4px; margin-left:18px;">$1</li>')
     .replace(/\n\n/gim, '<br><br>')
     .replace(/\n/gim, '<br>');

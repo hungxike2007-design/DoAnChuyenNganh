@@ -19,16 +19,18 @@ from datetime import datetime
 from pathlib import Path
 from dotenv import load_dotenv
 
-if hasattr(sys.stdout, "reconfigure"):
-    sys.stdout.reconfigure(encoding="utf-8")
-if hasattr(sys.stderr, "reconfigure"):
-    sys.stderr.reconfigure(encoding="utf-8")
+for _stream in (sys.stdout, sys.stderr):
+    _reconfigure = getattr(_stream, "reconfigure", None)
+    if callable(_reconfigure):
+        _reconfigure(encoding="utf-8")
 
 ROOT_DIR = Path(__file__).resolve().parent
 load_dotenv(ROOT_DIR / ".env")
 
 from backend.modules.auth.auth_service import AuthService
 from backend.modules.dashboard.analytics_service import AnalyticsService
+from backend.modules.dashboard.pivot_service import PivotService
+from backend.modules.financial.financial_service import FinancialService
 from backend.modules.ai.gemini_service import GeminiService
 from backend.config.ai_config import is_ai_ready, GEMINI_MODEL
 
@@ -82,7 +84,7 @@ def render_auth_page():
             with col_btn:
                 if st.button("Đăng Nhập", type="primary", use_container_width=True):
                     try:
-                        res = AuthService.login_user(email, password)
+                        res = AuthService.login_user(email or "", password or "")
                         st.session_state.user = res["user"]
                         st.success("Đăng nhập thành công!")
                         st.rerun()
@@ -119,7 +121,7 @@ def render_auth_page():
                     st.warning("Mật khẩu xác nhận không khớp!")
                 else:
                     try:
-                        res = AuthService.register_user(reg_name, reg_email, reg_pass, reg_role)
+                        res = AuthService.register_user(reg_name or "", reg_email or "", reg_pass or "", str(reg_role or "user"))
                         st.session_state.user = res["user"]
                         st.success("Đăng ký thành công! Đang chuyển vào hệ thống...")
                         st.rerun()
@@ -132,7 +134,7 @@ def render_auth_page():
             f_email = st.text_input("Nhập email đã đăng ký", placeholder="admin@dacn.vn", key="f_email")
             if st.button("Gửi Mã Xác Thực OTP", use_container_width=True):
                 try:
-                    res = AuthService.request_forgot_password(f_email)
+                    res = AuthService.request_forgot_password(f_email or "")
                     st.success(f"Mã OTP đã tạo: **{res['demo_otp']}** (Có hiệu lực trong 15 phút)")
                     st.session_state.temp_otp = res['demo_otp']
                     st.session_state.temp_email = f_email
@@ -146,7 +148,7 @@ def render_auth_page():
             new_pass = st.text_input("Mật khẩu mới", type="password", key="r_pass")
             if st.button("Xác Nhận Đổi Mật Khẩu", type="primary", use_container_width=True):
                 try:
-                    AuthService.reset_password(reset_email, reset_otp, new_pass)
+                    AuthService.reset_password(reset_email or "", reset_otp or "", new_pass or "")
                     st.success("Đổi mật khẩu thành công! Bạn có thể đăng nhập ngay.")
                 except Exception as e:
                     st.error(f"Lỗi: {e}")
@@ -162,7 +164,8 @@ def render_dashboard():
     # Bộ lọc thời gian
     col_filter, col_time = st.columns([1, 3])
     with col_filter:
-        days = st.selectbox("Khoảng thời gian phân tích:", [7, 30, 90, 180], index=3, format_func=lambda d: f"{d} Ngày gần nhất")
+        selected_days = st.selectbox("Khoảng thời gian phân tích:", [7, 30, 90, 180], index=3, format_func=lambda d: f"{d} Ngày gần nhất")
+        days = int(selected_days) if selected_days is not None else 180
 
     # Lấy số liệu từ Analytics Service
     kpis = AnalyticsService.get_kpis(days)
@@ -225,8 +228,8 @@ def render_dashboard():
         if top_products:
             df_top = pd.DataFrame(top_products)[["name", "category_name", "total_sold", "total_revenue", "total_profit"]]
             df_top.columns = ["Sản Phẩm", "Danh Mục", "Số Lượng Bán", "Doanh Thu (VNĐ)", "Lợi Nhuận (VNĐ)"]
-            df_top["Doanh Thu (VNĐ)"] = df_top["Doanh Thu (VNĐ)"].apply(format_vnd)
-            df_top["Lợi Nhuận (VNĐ)"] = df_top["Lợi Nhuận (VNĐ)"].apply(format_vnd)
+            df_top["Doanh Thu (VNĐ)"] = [format_vnd(x) for x in df_top["Doanh Thu (VNĐ)"]]
+            df_top["Lợi Nhuận (VNĐ)"] = [format_vnd(x) for x in df_top["Lợi Nhuận (VNĐ)"]]
             st.dataframe(df_top, use_container_width=True, hide_index=True)
 
     with t2:
@@ -234,7 +237,7 @@ def render_dashboard():
         if inventory_alerts:
             df_alert = pd.DataFrame(inventory_alerts)[["name", "stock_quantity", "selling_price"]]
             df_alert.columns = ["Sản Phẩm", "Tồn Kho", "Giá Bán (VNĐ)"]
-            df_alert["Giá Bán (VNĐ)"] = df_alert["Giá Bán (VNĐ)"].apply(format_vnd)
+            df_alert["Giá Bán (VNĐ)"] = [format_vnd(x) for x in df_alert["Giá Bán (VNĐ)"]]
             st.dataframe(df_alert, use_container_width=True, hide_index=True)
 
 
@@ -268,7 +271,7 @@ def render_rfm_page():
     if top_customers:
         df_cust = pd.DataFrame(top_customers)[["name", "email", "city", "segment", "orders_count", "total_spent"]]
         df_cust.columns = ["Tên Khách Hàng", "Email", "Tỉnh/Thành", "Phân Khúc", "Số Đơn Mua", "Tổng Chi Tiêu"]
-        df_cust["Tổng Chi Tiêu"] = df_cust["Tổng Chi Tiêu"].apply(format_vnd)
+        df_cust["Tổng Chi Tiêu"] = [format_vnd(x) for x in df_cust["Tổng Chi Tiêu"]]
         st.dataframe(df_cust, use_container_width=True, hide_index=True)
 
 
@@ -334,7 +337,8 @@ def render_copilot_page():
             st.markdown(chat["message"])
 
     # Xử lý nhập câu hỏi từ chat input
-    user_input = st.chat_input("Hỏi AI về doanh thu, khách hàng, hàng tồn kho...") or prompt_to_send
+    raw_input = st.chat_input("Hỏi AI về doanh thu, khách hàng, hàng tồn kho...")
+    user_input = str(raw_input) if raw_input else prompt_to_send
     if user_input:
         st.session_state.chat_history.append({"sender": "user", "message": user_input})
         with st.chat_message("user"):
@@ -345,6 +349,57 @@ def render_copilot_page():
                 reply_data = GeminiService.chat_copilot(user_input, st.session_state.chat_history)
                 st.markdown(reply_data["reply"])
                 st.session_state.chat_history.append({"sender": "assistant", "message": reply_data["reply"]})
+
+
+# ==============================================================================
+# 6. PHÂN TÍCH ĐA CHIỀU (PIVOT TABLE) & BÁO CÁO TÀI CHÍNH P&L
+# ==============================================================================
+def render_pivot_page():
+    st.title("🧩 Phân Tích Đa Chiều (Pivot Matrix)")
+    meta = PivotService.get_supported_metadata()
+    dims = {d["label"]: d["key"] for d in meta["dimensions"]}
+    mets = {m["label"]: m["key"] for m in meta["metrics"]}
+    dim_labels = list(dims.keys())
+    met_labels = list(mets.keys())
+
+    c1, c2, c3 = st.columns(3)
+    row_lbl = c1.selectbox("Trục dòng", dim_labels, index=0) or dim_labels[0]
+    col_lbl = c2.selectbox("Trục cột", dim_labels, index=1) or dim_labels[1]
+    met_lbl = c3.selectbox("Chỉ số đo lường", met_labels, index=0) or met_labels[0]
+
+    row_key = dims[str(row_lbl)]
+    col_key = dims[str(col_lbl)]
+    met_key = mets[str(met_lbl)]
+
+    if row_key == col_key:
+        st.warning("Vui lòng chọn 2 trục dòng và cột khác nhau.")
+        return
+
+    res = PivotService.generate_pivot_matrix(row_key, col_key, met_key)
+    df = pd.DataFrame(res["matrix"], index=pd.Index(res["row_headers"]), columns=pd.Index(res["col_headers"]))
+    st.dataframe(df, use_container_width=True)
+
+
+def render_pnl_page():
+    st.title("💰 Báo Cáo Kết Quả Kinh Doanh (P&L & EBITDA)")
+    now = datetime.now()
+    c1, c2 = st.columns(2)
+    month_val = c1.number_input("Tháng", min_value=1, max_value=12, value=now.month)
+    year_val = c2.number_input("Năm", min_value=2020, max_value=2030, value=now.year)
+    month = int(month_val if month_val is not None else now.month)
+    year = int(year_val if year_val is not None else now.year)
+
+    pnl = FinancialService.get_pnl_report(month, year)
+    s = pnl["summary"]
+    m1, m2, m3 = st.columns(3)
+    m1.metric("Doanh Thu Thuần", format_vnd(s["net_revenue"]))
+    m2.metric("Lợi Nhuận Gộp", format_vnd(s["gross_profit"]), f"{s['gross_margin']}%")
+    m3.metric("EBITDA", format_vnd(s["ebitda"]), f"{s['ebitda_margin']}%")
+
+    if pnl.get("statement"):
+        df_stmt = pd.DataFrame(pnl["statement"])[["code", "label", "current", "previous"]]
+        df_stmt.columns = ["Mã", "Khoản mục", "Kỳ này", "Kỳ trước"]
+        st.dataframe(df_stmt, use_container_width=True, hide_index=True)
 
 
 # ==============================================================================
@@ -365,6 +420,8 @@ def main():
                 "Chức năng hệ thống:",
                 [
                     "📊 Bảng Điều Khiển Doanh Thu",
+                    "🧩 Phân Tích Đa Chiều (Pivot)",
+                    "💰 Báo Cáo Tài Chính (P&L)",
                     "👥 Phân Khúc Khách Hàng (RFM)",
                     "✨ Tối Ưu Chiến Lược (Gemini AI)",
                     "💬 AI Business Copilot (Chat)"
@@ -379,6 +436,10 @@ def main():
         # Hiển thị trang tương ứng
         if menu == "📊 Bảng Điều Khiển Doanh Thu":
             render_dashboard()
+        elif menu == "🧩 Phân Tích Đa Chiều (Pivot)":
+            render_pivot_page()
+        elif menu == "💰 Báo Cáo Tài Chính (P&L)":
+            render_pnl_page()
         elif menu == "👥 Phân Khúc Khách Hàng (RFM)":
             render_rfm_page()
         elif menu == "✨ Tối Ưu Chiến Lược (Gemini AI)":

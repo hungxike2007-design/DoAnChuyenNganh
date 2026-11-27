@@ -5,6 +5,7 @@
  */
 
 let allProducts = [];
+let editingProductId = null;
 
 document.addEventListener('DOMContentLoaded', async () => {
   // Chỉ Admin, Manager, Sales mới có quyền vào quản lý kho hàng. User (Khách hàng) tuyệt đối bị chặn!
@@ -137,11 +138,11 @@ function renderProductsTable(products) {
       return `
         <tr>
           <td style="font-weight:700; color:#2563eb !important; font-family:monospace; font-size:13px;">
-            ${p.sku}
+            ${escapeHtml(p.sku)}
           </td>
           <td>
-            <div style="font-weight:700; color:#0f172a !important; font-size:14px; margin-bottom:2px;">${p.name}</div>
-            <small style="color:#64748b !important; font-size:12px; font-weight:500;">${p.category_name || 'Khác'}</small>
+            <div style="font-weight:700; color:#0f172a !important; font-size:14px; margin-bottom:2px;">${escapeHtml(p.name)}</div>
+            <small style="color:#64748b !important; font-size:12px; font-weight:500;">${escapeHtml(p.category_name || 'Khác')}</small>
           </td>
           <td style="font-weight:700; color:#0f172a !important; font-size:14px;">${formatVND(p.selling_price)}</td>
           <td>
@@ -158,16 +159,16 @@ function renderProductsTable(products) {
       `;
     }
 
-    // Giao diện Admin / Manager: Thấy toàn bộ Giá vốn (COGS) & Biên lợi nhuận
+    // Giao diện Admin / Manager: Thấy toàn bộ Giá vốn (COGS), Biên lợi nhuận & Thao tác Sửa/Ẩn
     const margin = p.selling_price > 0 ? (((p.selling_price - p.cost_price) / p.selling_price) * 100).toFixed(1) : 0;
     return `
       <tr>
         <td style="font-weight:700; color:#2563eb !important; font-family:monospace; font-size:13px;">
-          ${p.sku}
+          ${escapeHtml(p.sku)}
         </td>
         <td>
-          <div style="font-weight:700; color:#0f172a !important; font-size:14px; margin-bottom:2px;">${p.name}</div>
-          <small style="color:#64748b !important; font-size:12px; font-weight:500;">${p.category_name || 'Khác'}</small>
+          <div style="font-weight:700; color:#0f172a !important; font-size:14px; margin-bottom:2px;">${escapeHtml(p.name)}</div>
+          <small style="color:#64748b !important; font-size:12px; font-weight:500;">${escapeHtml(p.category_name || 'Khác')}</small>
         </td>
         <td class="cost-col" style="font-weight:600; color:#334155 !important;">${formatVND(p.cost_price)}</td>
         <td style="font-weight:700; color:#0f172a !important; font-size:14px;">${formatVND(p.selling_price)}</td>
@@ -182,9 +183,17 @@ function renderProductsTable(products) {
           </span>
         </td>
         <td>
-          <a href="/frontend/ai/ai-strategy.html" class="link-highlight" style="font-size:12px; font-weight:600; color:#2563eb !important;">
-            Chiến lược giá AI <i class="fa-solid fa-sparkles"></i>
-          </a>
+          <div style="display:inline-flex; gap:6px; align-items:center;">
+            <button type="button" class="btn btn-secondary" onclick="openEditProductModal(${Number(p.id)})" style="padding:4px 8px; font-size:11.5px;" title="Sửa / Nhập kho">
+              <i class="fa-solid fa-pen-to-square" style="color:#2563eb;"></i>
+            </button>
+            <button type="button" class="btn btn-secondary" onclick="handleDeleteProduct(${Number(p.id)})" style="padding:4px 8px; font-size:11.5px;" title="Ngừng bán / Xóa">
+              <i class="fa-solid fa-trash-can" style="color:#dc2626;"></i>
+            </button>
+            <a href="/frontend/ai/ai-strategy.html" class="link-highlight" style="font-size:12px; font-weight:600; color:#2563eb !important; margin-left:4px;">
+              AI <i class="fa-solid fa-sparkles"></i>
+            </a>
+          </div>
         </td>
       </tr>
     `;
@@ -199,33 +208,87 @@ async function handleAddProduct() {
   const sellingPrice = parseFloat(document.getElementById('modal-price').value);
   const stockQuantity = parseInt(document.getElementById('modal-stock').value);
 
-  if (!sku || !name || isNaN(costPrice) || isNaN(sellingPrice) || isNaN(stockQuantity)) {
+  if ((!editingProductId && !sku) || !name || isNaN(costPrice) || isNaN(sellingPrice) || isNaN(stockQuantity)) {
     showToast('Vui lòng điền đầy đủ và chính xác các trường thông tin!', 'warning');
     return;
   }
 
   try {
-    const res = await apiRequest('/api/products/', {
-      method: 'POST',
-      body: JSON.stringify({ sku, name, categoryId, costPrice, sellingPrice, stockQuantity })
-    });
+    const isEdit = editingProductId !== null;
+    const url = isEdit ? `/api/products/${editingProductId}` : '/api/products/';
+    const method = isEdit ? 'PUT' : 'POST';
+    const body = isEdit
+      ? { name, categoryId, costPrice, sellingPrice, stockQuantity, isActive: 1 }
+      : { sku, name, categoryId, costPrice, sellingPrice, stockQuantity };
+
+    const res = await apiRequest(url, { method, body: JSON.stringify(body) });
 
     if (res.success) {
-      showToast('Đã thêm sản phẩm mới vào SQL Server thành công!', 'success');
+      showToast(res.message || 'Lưu sản phẩm thành công!', 'success');
       closeAddModal();
       await loadProducts();
     }
   } catch (err) {
-    showToast('Lỗi khi thêm sản phẩm: ' + err.message, 'error');
+    showToast('Lỗi khi lưu sản phẩm: ' + err.message, 'error');
   }
 }
 
 function openAddModal() {
+  editingProductId = null;
+  const titleEl = document.getElementById('product-modal-title');
+  if (titleEl) titleEl.innerHTML = '<i class="fa-solid fa-plus-circle" style="color:var(--accent-primary); margin-right:8px;"></i> Thêm Sản Phẩm Mới';
+  const skuEl = document.getElementById('modal-sku');
+  if (skuEl) { skuEl.value = ''; skuEl.disabled = false; }
+  ['modal-name', 'modal-cost', 'modal-price', 'modal-stock'].forEach(id => {
+    const el = document.getElementById(id);
+    if (el) el.value = '';
+  });
   const modal = document.getElementById('add-product-modal');
   if (modal) modal.style.display = 'flex';
 }
 
+function openEditProductModal(productId) {
+  const prod = allProducts.find(p => Number(p.id) === Number(productId));
+  if (!prod) return;
+  editingProductId = Number(productId);
+  const titleEl = document.getElementById('product-modal-title');
+  if (titleEl) titleEl.innerHTML = `<i class="fa-solid fa-pen-to-square" style="color:var(--accent-primary); margin-right:8px;"></i> Sửa Sản Phẩm (${escapeHtml(prod.sku)})`;
+
+  const skuEl = document.getElementById('modal-sku');
+  if (skuEl) { skuEl.value = prod.sku || ''; skuEl.disabled = true; }
+  document.getElementById('modal-name').value = prod.name || '';
+  if (prod.category_id) document.getElementById('modal-category').value = String(prod.category_id);
+  document.getElementById('modal-cost').value = prod.cost_price ?? 0;
+  document.getElementById('modal-price').value = prod.base_price ?? prod.selling_price ?? 0;
+  document.getElementById('modal-stock').value = prod.stock_quantity ?? 0;
+
+  const modal = document.getElementById('add-product-modal');
+  if (modal) modal.style.display = 'flex';
+}
+
+async function handleDeleteProduct(productId) {
+  const prod = allProducts.find(p => Number(p.id) === Number(productId));
+  const ok = await showConfirmModal({
+    title: 'Xác Nhận Ngừng Kinh Doanh / Xóa',
+    message: `Bạn có chắc muốn xóa/ẩn sản phẩm "${prod ? prod.name : '#' + productId}"? (Nếu đã có đơn hàng, sản phẩm sẽ chuyển sang trạng thái Ngừng bán để bảo toàn lịch sử đơn.)`,
+    confirmText: 'Xác Nhận',
+    type: 'danger'
+  });
+  if (!ok) return;
+
+  try {
+    const res = await apiRequest(`/api/products/${productId}`, { method: 'DELETE' });
+    if (res.success) {
+      showToast(res.message, 'success');
+      await loadProducts();
+    }
+  } catch (err) {
+    showToast('Lỗi khi xóa sản phẩm: ' + err.message, 'error');
+  }
+}
+
 function closeAddModal() {
+  editingProductId = null;
   const modal = document.getElementById('add-product-modal');
   if (modal) modal.style.display = 'none';
 }

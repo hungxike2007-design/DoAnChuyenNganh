@@ -17,10 +17,10 @@ from datetime import datetime, timedelta
 from pathlib import Path
 import bcrypt
 
-if hasattr(sys.stdout, "reconfigure"):
-    sys.stdout.reconfigure(encoding="utf-8")
-if hasattr(sys.stderr, "reconfigure"):
-    sys.stderr.reconfigure(encoding="utf-8")
+for _stream in (sys.stdout, sys.stderr):
+    _reconfigure = getattr(_stream, "reconfigure", None)
+    if callable(_reconfigure):
+        _reconfigure(encoding="utf-8")
 
 # Thêm thư mục gốc vào PYTHONPATH
 ROOT_DIR = Path(__file__).resolve().parent.parent

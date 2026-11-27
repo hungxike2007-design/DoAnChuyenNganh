@@ -10,12 +10,11 @@ Chức năng:
 ==============================================================================
 """
 
-from fastapi import APIRouter, HTTPException, Depends, Header, Request
+from fastapi import APIRouter, HTTPException, Depends, Query, Request
 from pydantic import BaseModel, Field
 from typing import Optional
-from backend.config.db import execute_insert_and_get_id, get_db_connection
+from backend.config.db import DB_TYPE, execute_insert_and_get_id, get_db_connection
 from backend.modules.auth.auth_router import get_current_user, require_roles
-from backend.modules.auth.auth_service import decode_access_token
 
 router = APIRouter(prefix="/api/products", tags=["Products & Categories"])
 
@@ -30,6 +29,16 @@ class CreateProductRequest(BaseModel):
     imageUrl: Optional[str] = ""
 
 
+class UpdateProductRequest(BaseModel):
+    name: str
+    categoryId: Optional[int] = None
+    costPrice: Optional[float] = None
+    sellingPrice: float = Field(..., gt=0)
+    stockQuantity: int = Field(..., ge=0)
+    isActive: Optional[int] = 1
+    imageUrl: Optional[str] = ""
+
+
 class SetCustomPriceRequest(BaseModel):
     userId: int = Field(..., description="ID của người dùng được gán giá riêng")
     productId: int = Field(..., description="ID của sản phẩm")
@@ -38,26 +47,21 @@ class SetCustomPriceRequest(BaseModel):
 
 
 @router.get("/")
-def get_products(request: Request, authorization: Optional[str] = Header(None)):
-    user_role = "sales"
-    user_id = None
-    token = request.cookies.get("dacn_token")
-    if not token and authorization and authorization.startswith("Bearer "):
-        token = authorization.split(" ", 1)[1]
-    if token:
-        try:
-            payload = decode_access_token(token)
-            user_role = payload.get("role", "sales")
-            user_id = int(payload.get("sub")) if payload.get("sub") else None
-        except Exception:
-            pass
+def get_products(
+    include_inactive: bool = Query(False),
+    user: dict = Depends(get_current_user)
+):
+    user_role = (user.get("role") or "user").lower()
+    user_id = int(user["sub"]) if user.get("sub") else None
 
     conn = get_db_connection()
     cursor = conn.cursor()
 
-    # Nếu người dùng đã đăng nhập, liên kết bảng user_product_prices để lấy giá riêng của họ
+    active_filter = "" if include_inactive else "WHERE COALESCE(p.is_active, 1) = 1"
+
+    # Liên kết bảng user_product_prices để lấy giá riêng của tài khoản đang đăng nhập
     if user_id is not None:
-        cursor.execute("""
+        cursor.execute(f"""
             SELECT p.*, c.name as category_name,
                    upp.custom_price,
                    COALESCE(upp.custom_price, p.selling_price) as effective_price,
@@ -65,6 +69,7 @@ def get_products(request: Request, authorization: Optional[str] = Header(None)):
             FROM products p
             LEFT JOIN categories c ON p.category_id = c.id
             LEFT JOIN user_product_prices upp ON p.id = upp.product_id AND upp.user_id = ?
+            {active_filter}
             ORDER BY p.id DESC
         """, (user_id,))
         products = [dict(r) for r in cursor.fetchall()]
@@ -74,10 +79,11 @@ def get_products(request: Request, authorization: Optional[str] = Header(None)):
             p["has_custom_price"] = bool(p.get("has_custom_price", 0))
             p["custom_price"] = float(p["custom_price"]) if p.get("custom_price") is not None else None
     else:
-        cursor.execute("""
+        cursor.execute(f"""
             SELECT p.*, c.name as category_name
             FROM products p
             LEFT JOIN categories c ON p.category_id = c.id
+            {active_filter}
             ORDER BY p.id DESC
         """)
         products = [dict(r) for r in cursor.fetchall()]
@@ -125,6 +131,89 @@ def create_product(req: CreateProductRequest, user: dict = Depends(get_current_u
         raise HTTPException(status_code=400, detail=f"Lỗi khi thêm sản phẩm: {str(e)}")
 
 
+@router.put("/{product_id}")
+def update_product(product_id: int, req: UpdateProductRequest, request: Request, user: dict = Depends(get_current_user)):
+    """Cập nhật thông tin sản phẩm & tồn kho (Admin/Manager hoặc người tạo sản phẩm)."""
+    conn = get_db_connection()
+    cursor = conn.cursor()
+    try:
+        cursor.execute("SELECT * FROM products WHERE id = ?", (product_id,))
+        prod = cursor.fetchone()
+        if not prod:
+            raise HTTPException(status_code=404, detail="Không tìm thấy sản phẩm.")
+        prod_dict = dict(prod)
+
+        role = (user.get("role") or "user").lower()
+        uid = int(user.get("sub", 0))
+        if role not in ("admin", "manager") and prod_dict.get("user_id") != uid:
+            raise HTTPException(status_code=403, detail="Bạn không có quyền sửa sản phẩm của tài khoản khác.")
+
+        new_cost = float(req.costPrice) if (req.costPrice is not None and role in ("admin", "manager")) else float(prod_dict.get("cost_price") or 0)
+        new_cat = req.categoryId if req.categoryId is not None else prod_dict.get("category_id")
+        new_active = 1 if (req.isActive is None or req.isActive) else 0
+        cursor.execute("""
+            UPDATE products
+            SET name = ?, category_id = ?, cost_price = ?, selling_price = ?, stock_quantity = ?, is_active = ?, image_url = ?
+            WHERE id = ?
+        """, (req.name.strip(), new_cat, new_cost, req.sellingPrice, req.stockQuantity, new_active, req.imageUrl or "", product_id))
+        conn.commit()
+
+        from backend.modules.audit.audit_service import AuditService
+        AuditService.record_audit(
+            "UPDATE_PRODUCT", "products", str(product_id), uid, user.get("email", ""), role,
+            {"name": prod_dict.get("name"), "selling_price": float(prod_dict.get("selling_price") or 0), "stock_quantity": prod_dict.get("stock_quantity")},
+            {"name": req.name.strip(), "selling_price": req.sellingPrice, "stock_quantity": req.stockQuantity, "is_active": new_active},
+            request.client.host if request and request.client else "",
+            request.headers.get("user-agent", "") if request else ""
+        )
+        return {"success": True, "message": f"Đã cập nhật sản phẩm '{req.name.strip()}' thành công!"}
+    finally:
+        conn.close()
+
+
+@router.delete("/{product_id}")
+def delete_product(product_id: int, request: Request, user: dict = Depends(get_current_user)):
+    """Xóa mềm (ẩn) sản phẩm nếu đã phát sinh đơn hàng, hoặc xóa vĩnh viễn nếu chưa từng bán."""
+    conn = get_db_connection()
+    cursor = conn.cursor()
+    try:
+        cursor.execute("SELECT id, name, sku, user_id FROM products WHERE id = ?", (product_id,))
+        prod = cursor.fetchone()
+        if not prod:
+            raise HTTPException(status_code=404, detail="Không tìm thấy sản phẩm.")
+        prod_dict = dict(prod)
+
+        role = (user.get("role") or "user").lower()
+        uid = int(user.get("sub", 0))
+        if role not in ("admin", "manager") and prod_dict.get("user_id") != uid:
+            raise HTTPException(status_code=403, detail="Bạn không có quyền xóa sản phẩm của tài khoản khác.")
+
+        cursor.execute("SELECT COUNT(id) as cnt FROM order_items WHERE product_id = ?", (product_id,))
+        ref_row = cursor.fetchone()
+        has_orders = (dict(ref_row).get("cnt", 0) or 0) > 0 if ref_row else False
+
+        if has_orders:
+            cursor.execute("UPDATE products SET is_active = 0 WHERE id = ?", (product_id,))
+            action_msg = f"Sản phẩm '{prod_dict['name']}' đã có lịch sử đơn hàng nên đã chuyển sang trạng thái Ngừng kinh doanh."
+            mode = "soft_deleted"
+        else:
+            cursor.execute("DELETE FROM products WHERE id = ?", (product_id,))
+            action_msg = f"Đã xóa vĩnh viễn sản phẩm '{prod_dict['name']}'."
+            mode = "deleted"
+        conn.commit()
+
+        from backend.modules.audit.audit_service import AuditService
+        AuditService.record_audit(
+            "DELETE_PRODUCT", "products", str(product_id), uid, user.get("email", ""), role,
+            {"sku": prod_dict.get("sku"), "name": prod_dict.get("name")}, {"mode": mode},
+            request.client.host if request and request.client else "",
+            request.headers.get("user-agent", "") if request else ""
+        )
+        return {"success": True, "message": action_msg, "mode": mode}
+    finally:
+        conn.close()
+
+
 # ==============================================================================
 # QUẢN LÝ BẢNG GIÁ RIÊNG CHO TỪNG USER (TIERED / CUSTOM PRICING)
 # ==============================================================================
@@ -162,10 +251,11 @@ def set_custom_price(
         # Upsert vào bảng user_product_prices
         cursor.execute("SELECT id, custom_price FROM user_product_prices WHERE user_id = ? AND product_id = ?", (req.userId, req.productId))
         existing = cursor.fetchone()
+        now_sql = "GETDATE()" if DB_TYPE == "mssql" else "CURRENT_TIMESTAMP"
         if existing:
-            cursor.execute("""
+            cursor.execute(f"""
                 UPDATE user_product_prices
-                SET custom_price = ?, note = ?, updated_at = GETDATE()
+                SET custom_price = ?, note = ?, updated_at = {now_sql}
                 WHERE id = ?
             """, (req.customPrice, req.note or "", existing["id"]))
         else:
@@ -177,7 +267,7 @@ def set_custom_price(
         conn.commit()
         from backend.modules.audit.audit_service import AuditService
         AuditService.record_audit("UPDATE_PRICE", "user_product_prices", f"user:{req.userId},product:{req.productId}",
-            int(admin["sub"]), admin.get("email"), admin.get("role"),
+            int(admin["sub"]), str(admin.get("email") or ""), str(admin.get("role") or ""),
             {"price": float(existing["custom_price"])} if existing else None, {"price": req.customPrice},
             request.client.host if request.client else "", request.headers.get("user-agent", ""))
         return {
@@ -195,11 +285,12 @@ def list_custom_prices(admin: dict = Depends(require_roles("admin", "manager")))
     conn = get_db_connection()
     cursor = conn.cursor()
     try:
-        cursor.execute("""
+        updated_expr = "CONVERT(VARCHAR(19), upp.updated_at, 120)" if DB_TYPE == "mssql" else "strftime('%Y-%m-%d %H:%M:%S', upp.updated_at)"
+        cursor.execute(f"""
             SELECT upp.id, upp.user_id, u.full_name as user_name, u.email as user_email, u.role as user_role,
                    upp.product_id, p.name as product_name, p.sku as product_sku, p.cost_price, p.selling_price as standard_price,
                    upp.custom_price, upp.note,
-                   CONVERT(VARCHAR(19), upp.updated_at, 120) as updated_at
+                   {updated_expr} as updated_at
             FROM user_product_prices upp
             JOIN users u ON upp.user_id = u.id
             JOIN products p ON upp.product_id = p.id
