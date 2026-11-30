@@ -522,13 +522,18 @@
           <span id="modal-calculated-total" style="font-size:16px; font-weight:800; color:#ea580c;">0 đ</span>
         </div>
 
-        <div style="display:flex; justify-content:flex-end; gap:10px;">
-          <button type="button" onclick="closeOpexModal()" class="btn btn-secondary" style="padding:9px 18px; border-radius:6px; font-size:13px; font-weight:600; background:#f1f5f9; border:1px solid #cbd5e1; color:#475569; cursor:pointer;">
-            Hủy Bỏ
+        <div style="display:flex; justify-content:space-between; align-items:center; gap:10px;">
+          <button type="button" id="btn-delete-opex" onclick="handleDeleteOpex()" class="btn btn-danger" style="display:none; padding:9px 14px; border-radius:6px; font-size:13px; font-weight:600; background:#fef2f2; border:1px solid #fecaca; color:#dc2626; cursor:pointer; align-items:center; gap:6px;">
+            <i class="fa-solid fa-trash-can"></i> Xóa OPEX kỳ này
           </button>
-          <button type="submit" class="btn btn-primary" style="padding:9px 20px; border-radius:6px; font-size:13px; font-weight:700; background:#2563eb; color:#ffffff; border:none; cursor:pointer; display:flex; align-items:center; gap:6px;">
-            <i class="fa-solid fa-floppy-disk"></i> Lưu Chi Phí
-          </button>
+          <div style="display:flex; justify-content:flex-end; gap:10px; margin-left:auto;">
+            <button type="button" onclick="closeOpexModal()" class="btn btn-secondary" style="padding:9px 18px; border-radius:6px; font-size:13px; font-weight:600; background:#f1f5f9; border:1px solid #cbd5e1; color:#475569; cursor:pointer;">
+              Hủy Bỏ
+            </button>
+            <button type="submit" class="btn btn-primary" style="padding:9px 20px; border-radius:6px; font-size:13px; font-weight:700; background:#2563eb; color:#ffffff; border:none; cursor:pointer; display:flex; align-items:center; gap:6px;">
+              <i class="fa-solid fa-floppy-disk"></i> Lưu Chi Phí
+            </button>
+          </div>
         </div>
       </form>
 
@@ -537,7 +542,7 @@
 
   <div id="toast-container"></div>
 
-  <script src="/frontend/assets/js/api.js?v=20261130_03"></script>
-  <script src="/frontend/financial/pnl-report.js?v=20261130_03"></script>
+  <script src="/frontend/assets/js/api.js?v=20261201_02"></script>
+  <script src="/frontend/financial/pnl-report.js?v=20261201_02"></script>
 </body>
 </html>

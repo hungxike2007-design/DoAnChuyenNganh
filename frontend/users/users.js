@@ -34,6 +34,9 @@ function renderUsersTable(users) {
   const tbody = document.getElementById('users-tbody');
   if (!tbody) return;
 
+  const currentAdmin = getUser();
+  const currentAdminId = Number(currentAdmin?.id || currentAdmin?.sub || 0);
+
   tbody.innerHTML = users.map((u, idx) => {
     const roleColors = {
       'admin': { bg: 'rgba(79, 70, 229, 0.15)', color: '#818cf8', border: 'rgba(79, 70, 229, 0.3)' },
@@ -42,9 +45,11 @@ function renderUsersTable(users) {
       'user': { bg: 'rgba(2, 132, 199, 0.15)', color: '#38bdf8', border: 'rgba(2, 132, 199, 0.3)' }
     };
     const rc = roleColors[u.role] || roleColors['user'];
+    const isActive = u.is_active !== false && Number(u.is_active) !== 0;
+    const isSelf = Number(u.id) === currentAdminId;
 
     return `
-      <tr>
+      <tr style="${isActive ? '' : 'opacity:0.68; background:#fef2f2;'}">
         <td style="font-weight:700; color:var(--text-secondary); text-align:center;">#${idx + 1}</td>
         <td>
           <div style="display:flex; align-items:center; gap:10px;">
@@ -52,7 +57,7 @@ function renderUsersTable(users) {
               ${escapeHtml((u.full_name || 'U').charAt(0).toUpperCase())}
             </div>
             <div>
-              <div style="font-weight:700; color:var(--text-primary);">${escapeHtml(u.full_name)}</div>
+              <div style="font-weight:700; color:var(--text-primary);">${escapeHtml(u.full_name)} ${isActive ? '' : '<span style="font-size:10.5px; padding:1px 6px; border-radius:999px; background:#fee2e2; color:#dc2626; margin-left:4px;">Đã khóa</span>'}</div>
               <small style="color:var(--text-muted);">${escapeHtml(u.email)}</small>
             </div>
           </div>
@@ -79,11 +84,40 @@ function renderUsersTable(users) {
               <option value="sales" ${u.role === 'sales' ? 'selected' : ''}>Nhân Viên Bán Hàng (Sales)</option>
               <option value="user" ${u.role === 'user' ? 'selected' : ''}>Người Dùng (User)</option>
             </select>
+            ${isSelf ? '' : `
+              <button type="button" class="btn btn-secondary" onclick="toggleUserStatus(${Number(u.id)}, ${isActive ? 'false' : 'true'})"
+                      style="padding:5px 10px; font-size:12px; ${isActive ? 'color:#dc2626; border-color:#fecaca; background:#fef2f2;' : 'color:#16a34a; border-color:#bbf7d0; background:#f0fdf4;'}"
+                      title="${isActive ? 'Khóa tài khoản' : 'Mở khóa tài khoản'}">
+                <i class="fa-solid ${isActive ? 'fa-lock' : 'fa-unlock'}"></i> ${isActive ? 'Khóa' : 'Mở'}
+              </button>
+            `}
           </div>
         </td>
       </tr>
     `;
   }).join('');
+}
+
+async function toggleUserStatus(userId, nextActive) {
+  const ok = await showConfirmModal({
+    title: nextActive ? 'Mở Khóa Tài Khoản' : 'Khóa Tài Khoản',
+    message: nextActive ? 'Cho phép tài khoản này đăng nhập trở lại?' : 'Tài khoản bị khóa sẽ không thể đăng nhập cho đến khi được mở lại.',
+    confirmText: nextActive ? 'Mở Khóa' : 'Khóa Tài Khoản',
+    type: nextActive ? 'info' : 'danger'
+  });
+  if (!ok) return;
+  try {
+    const res = await apiRequest(`/api/auth/users/${userId}/status`, {
+      method: 'PUT',
+      body: JSON.stringify({ isActive: Boolean(nextActive) })
+    });
+    if (res.success) {
+      showToast(res.message, 'success');
+      await loadUsersList();
+    }
+  } catch (err) {
+    showToast('Lỗi cập nhật trạng thái: ' + err.message, 'error');
+  }
 }
 
 async function updateUserRole(userId, newRole) {

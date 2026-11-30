@@ -118,6 +118,9 @@ class AuthService:
         if not verify_password(password, user_row["password_hash"]):
             raise ValueError("Email hoặc mật khẩu không chính xác.")
 
+        if user_row.get("is_active") is not None and not bool(user_row.get("is_active")):
+            raise ValueError("Tài khoản của bạn đã bị khóa. Vui lòng liên hệ quản trị viên.")
+
         user_dict = dict(user_row)
         user_dict.pop("password_hash", None)
 

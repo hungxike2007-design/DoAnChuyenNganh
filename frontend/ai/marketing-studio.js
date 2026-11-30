@@ -14,6 +14,7 @@ let campaignHistory = [];
  * Khởi tạo Studio khi trang tải xong
  */
 async function initStudio() {
+  if (!requireAuth()) return;
   await loadProductsDropdown();
   parseUrlParams();
   await loadCampaignHistory();

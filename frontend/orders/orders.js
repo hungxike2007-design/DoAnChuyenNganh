@@ -6,6 +6,7 @@
 
 let currentOrdersList = [];
 let selectedOrderIds = new Set();
+let warehouseProducts = [];
 
 document.addEventListener('DOMContentLoaded', async () => {
   // Remove the panel if an older cached orders page still contains it.
@@ -30,7 +31,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     if (aiBtn) aiBtn.innerHTML = '<i class="fa-solid fa-comments"></i> AI Tư Vấn Mua Hàng';
   }
 
-  await Promise.all([loadOrders(), loadCustomersSelect()]);
+  await Promise.all([loadOrders(), loadCustomersSelect(), loadProductsSelect()]);
 
   const channelFilter = document.getElementById('filter-channel');
   const statusFilter = document.getElementById('filter-status');
@@ -65,6 +66,46 @@ async function loadCustomersSelect() {
   } catch (err) {
     console.warn('Không tải được danh sách khách hàng:', err);
   }
+}
+
+async function loadProductsSelect() {
+  const selectEl = document.getElementById('modal-order-product-select');
+  if (!selectEl) return;
+  try {
+    const res = await apiRequest('/api/products/');
+    if (res.success && Array.isArray(res.data)) {
+      warehouseProducts = res.data;
+      selectEl.innerHTML = '<option value="">-- Tự nhập sản phẩm mới --</option>' +
+        warehouseProducts.map(p =>
+          `<option value="${Number(p.id)}">${escapeHtml(p.name)} (${escapeHtml(p.sku)}) - ${formatVND(p.selling_price)} (Tồn: ${Number(p.stock_quantity || 0)})</option>`
+        ).join('');
+    }
+  } catch (err) {
+    console.warn('Không tải được sản phẩm kho:', err);
+  }
+}
+
+function onOrderProductSelectChange() {
+  const selectEl = document.getElementById('modal-order-product-select');
+  const nameInput = document.getElementById('modal-order-product-name');
+  const priceInput = document.getElementById('modal-order-price');
+  if (!selectEl || !nameInput || !priceInput) return;
+
+  const pid = parseInt(selectEl.value || '0', 10);
+  if (pid > 0) {
+    const prod = warehouseProducts.find(p => Number(p.id) === pid);
+    if (prod) {
+      nameInput.value = prod.name || '';
+      nameInput.readOnly = true;
+      priceInput.value = Number(prod.selling_price || 0);
+      updateModalProductPrice();
+      return;
+    }
+  }
+  nameInput.readOnly = false;
+  nameInput.value = '';
+  priceInput.value = '';
+  updateModalProductPrice();
 }
 
 async function loadOrders() {
@@ -353,8 +394,10 @@ function openCreateOrderModal() {
 
   if (!modal) return;
 
-  // Reset form sạch sẽ để user tự nhập
-  if (nameInput) nameInput.value = '';
+  // Reset form sạch sẽ để user tự nhập hoặc chọn từ kho
+  const prodSelect = document.getElementById('modal-order-product-select');
+  if (prodSelect) prodSelect.value = '';
+  if (nameInput) { nameInput.readOnly = false; nameInput.value = ''; }
   if (priceInput) priceInput.value = '';
   if (qtyInput) qtyInput.value = '1';
   if (discountInput) discountInput.value = '0';
@@ -385,14 +428,15 @@ function updateModalProductPrice() {
 async function handleCreateOrderSubmit() {
   const channel = document.getElementById('modal-order-channel').value;
   const customerId = parseInt(document.getElementById('modal-order-customer')?.value || '1', 10) || 1;
+  const selectedProdId = parseInt(document.getElementById('modal-order-product-select')?.value || '0', 10);
   const productName = (document.getElementById('modal-order-product-name').value || '').trim();
   const unitPrice = parseFloat(document.getElementById('modal-order-price').value) || 0;
   const quantity = parseInt(document.getElementById('modal-order-qty').value) || 1;
   const discountAmount = parseFloat(document.getElementById('modal-order-discount')?.value) || 0;
   const paymentMethod = document.getElementById('modal-order-payment').value;
 
-  if (!productName) {
-    showToast('Vui lòng nhập tên sản phẩm / món hàng!', 'error');
+  if (!selectedProdId && !productName) {
+    showToast('Vui lòng chọn sản phẩm trong kho hoặc nhập tên sản phẩm!', 'error');
     return;
   }
 
@@ -402,16 +446,16 @@ async function handleCreateOrderSubmit() {
   }
 
   try {
+    const itemPayload = selectedProdId > 0
+      ? { productId: selectedProdId, unitPrice, quantity }
+      : { productName, unitPrice, quantity };
+
     const payload = {
       channel,
       customerId,
       paymentMethod,
       discountAmount,
-      items: [{
-        productName: productName,
-        unitPrice: unitPrice,
-        quantity: quantity
-      }]
+      items: [itemPayload]
     };
 
     const res = await apiRequest('/api/revenue/orders', {
@@ -422,7 +466,7 @@ async function handleCreateOrderSubmit() {
     if (res.success) {
       showToast(res.message, 'success');
       closeCreateOrderModal();
-      await loadOrders();
+      await Promise.all([loadOrders(), loadProductsSelect()]);
     }
   } catch (err) {
     showToast('Lỗi khi tạo đơn hàng: ' + err.message, 'error');

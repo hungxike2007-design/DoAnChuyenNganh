@@ -18,13 +18,19 @@ document.addEventListener('DOMContentLoaded', async () => {
   const editOpexBtn = document.getElementById('btn-edit-opex');
   if (editOpexBtn) editOpexBtn.style.display = 'flex';
 
-  // Khởi tạo các bộ lọc với giá trị hiện tại (mặc định Tháng 10/2026 là kỳ có dữ liệu đơn hàng)
+  // Khởi tạo các bộ lọc theo tháng/năm hiện tại
   const monthSelect = document.getElementById('filter-month');
   const yearSelect = document.getElementById('filter-year');
   const channelSelect = document.getElementById('filter-channel');
 
-  if (monthSelect) monthSelect.value = '10';
-  if (yearSelect) yearSelect.value = '2026';
+  const now = new Date();
+  const curMonth = String(now.getMonth() + 1);
+  const curYear = String(now.getFullYear());
+  if (monthSelect) monthSelect.value = curMonth;
+  if (yearSelect) {
+    const hasYearOpt = Array.from(yearSelect.options).some(o => o.value === curYear);
+    yearSelect.value = hasYearOpt ? curYear : '2026';
+  }
 
   monthSelect?.addEventListener('change', loadPnlReport);
   yearSelect?.addEventListener('change', loadPnlReport);
@@ -316,8 +322,35 @@ function openOpexModal() {
   document.getElementById('input-utilities').value = raw.utilities || 0;
   document.getElementById('input-other').value = raw.other || 0;
 
+  const delBtn = document.getElementById('btn-delete-opex');
+  if (delBtn) delBtn.style.display = raw.id ? 'inline-flex' : 'none';
+
   updateModalOpexTotal();
   modal.style.display = 'flex';
+}
+
+async function handleDeleteOpex() {
+  const expenseId = currentPnlData?.opex_raw?.id;
+  if (!expenseId) return;
+
+  const ok = await showConfirmModal({
+    title: 'Xác Nhận Xóa Chi Phí OPEX',
+    message: 'Bạn có chắc muốn xóa cấu hình chi phí vận hành của kỳ này không?',
+    confirmText: 'Xóa OPEX',
+    type: 'danger'
+  });
+  if (!ok) return;
+
+  try {
+    const res = await apiRequest(`/api/financial/expenses/${expenseId}`, { method: 'DELETE' });
+    if (res.success) {
+      showToast(res.message || 'Đã xóa chi phí OPEX!', 'success');
+      closeOpexModal();
+      await loadPnlReport();
+    }
+  } catch (err) {
+    showToast('Lỗi khi xóa OPEX: ' + err.message, 'error');
+  }
 }
 
 function closeOpexModal() {

@@ -182,6 +182,10 @@ class UpdateRoleRequest(BaseModel):
     role: str
 
 
+class UpdateUserStatusRequest(BaseModel):
+    isActive: bool
+
+
 class AdminCreateUserRequest(BaseModel):
     fullName: str
     email: str
@@ -236,12 +240,13 @@ def get_all_users(admin: dict = Depends(require_roles("admin"))):
     group_by_expr = "strftime('%Y-%m-%d', u.created_at)" if DB_TYPE != "mssql" else "CONVERT(VARCHAR(10), u.created_at, 120)"
     cursor.execute(f"""
         SELECT u.id, u.full_name, u.email, u.role, u.avatar_url,
+               COALESCE(u.is_active, 1) as is_active,
                {created_at_expr},
                COUNT(o.id) as total_orders,
                COALESCE(SUM(o.net_amount), 0) as total_revenue
         FROM users u
         LEFT JOIN orders o ON u.id = o.user_id AND o.status = 'completed'
-        GROUP BY u.id, u.full_name, u.email, u.role, u.avatar_url, {group_by_expr}
+        GROUP BY u.id, u.full_name, u.email, u.role, u.avatar_url, u.is_active, {group_by_expr}
         ORDER BY total_revenue DESC, u.id ASC
     """)
     users = cursor.fetchall()
@@ -249,7 +254,41 @@ def get_all_users(admin: dict = Depends(require_roles("admin"))):
     for u in users:
         u["total_revenue"] = float(u.get("total_revenue", 0.0) or 0.0)
         u["total_orders"] = int(u.get("total_orders", 0) or 0)
+        u["is_active"] = bool(u.get("is_active", 1))
     return {"success": True, "data": users}
+
+
+@router.put("/users/{user_id}/status")
+def update_user_status(user_id: int, req: UpdateUserStatusRequest, request: Request, admin: dict = Depends(require_roles("admin"))):
+    """Admin khóa hoặc mở khóa tài khoản người dùng."""
+    if user_id == int(admin["sub"]) and not req.isActive:
+        raise HTTPException(status_code=400, detail="Không thể tự khóa tài khoản Admin đang đăng nhập.")
+
+    from backend.config.db import get_db_connection
+    conn = get_db_connection()
+    cursor = conn.cursor()
+    cursor.execute("SELECT id, email, COALESCE(is_active, 1) as is_active FROM users WHERE id = ?", (user_id,))
+    target = cursor.fetchone()
+    if not target:
+        conn.close()
+        raise HTTPException(status_code=404, detail="Không tìm thấy tài khoản.")
+
+    new_val = 1 if req.isActive else 0
+    cursor.execute("UPDATE users SET is_active = ? WHERE id = ?", (new_val, user_id))
+    conn.commit()
+    conn.close()
+
+    from backend.modules.audit.audit_service import AuditService
+    AuditService.record_audit(
+        "UNLOCK_USER" if req.isActive else "LOCK_USER",
+        "users", str(user_id), int(admin["sub"]),
+        str(admin.get("email") or ""), str(admin.get("role") or ""),
+        {"is_active": bool(target.get("is_active", 1))}, {"is_active": bool(req.isActive)},
+        request.client.host if request and request.client else "",
+        request.headers.get("user-agent", "") if request else ""
+    )
+    msg = f"Đã mở khóa tài khoản {target['email']}." if req.isActive else f"Đã khóa tài khoản {target['email']}."
+    return {"success": True, "message": msg}
 
 
 @router.put("/users/{user_id}/role")

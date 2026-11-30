@@ -290,6 +290,7 @@ def create_order(req: CreateOrderRequest, user: dict = Depends(get_current_user)
 
     try:
         user_id = int(user["sub"])
+        role = (user.get("role") or "user").lower()
         total_amount = 0.0
         items_data = []
 
@@ -303,9 +304,11 @@ def create_order(req: CreateOrderRequest, user: dict = Depends(get_current_user)
             quantity = item.quantity if item.quantity > 0 else 1
 
             if prod_id and prod_id > 0:
-                prod = _fetch_one("SELECT id, selling_price, cost_price, name FROM products WHERE id = ?", (prod_id,))
+                prod = _fetch_one("SELECT id, selling_price, cost_price, name, user_id FROM products WHERE id = ?", (prod_id,))
                 if not prod:
                     raise HTTPException(status_code=404, detail=f"Không tìm thấy sản phẩm có ID {prod_id}")
+                if role not in ("admin", "manager") and prod.get("user_id") not in (None, user_id):
+                    raise HTTPException(status_code=403, detail="Bạn chỉ có thể chọn sản phẩm thuộc kho hàng của chính mình.")
                 unit_price = float(item.unitPrice if item.unitPrice is not None else prod["selling_price"])
                 cost_price = float(prod.get("cost_price") or unit_price * 0.7)
             else:
@@ -314,8 +317,8 @@ def create_order(req: CreateOrderRequest, user: dict = Depends(get_current_user)
                 if unit_price <= 0:
                     unit_price = 100000.0
 
-                existing_sql = "SELECT id, selling_price, cost_price FROM products WHERE name = ? LIMIT 1" if DB_TYPE != "mssql" else "SELECT TOP 1 id, selling_price, cost_price FROM products WHERE name = ?"
-                existing = _fetch_one(existing_sql, (prod_name,))
+                existing_sql = "SELECT id, selling_price, cost_price FROM products WHERE LOWER(name) = LOWER(?) AND user_id = ? LIMIT 1" if DB_TYPE != "mssql" else "SELECT TOP 1 id, selling_price, cost_price FROM products WHERE LOWER(name) = LOWER(?) AND user_id = ?"
+                existing = _fetch_one(existing_sql, (prod_name, user_id))
                 if existing:
                     prod_id = existing["id"]
                     cost_price = float(existing.get("cost_price") or unit_price * 0.7)

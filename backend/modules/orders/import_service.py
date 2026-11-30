@@ -644,7 +644,17 @@ class ImportService:
                 sku_val = _cell_str(row_dict, col_map, "sku", f"SKU-{row_idx:04d}").upper()
                 name_val = _cell_str(row_dict, col_map, "name", f"Sản phẩm {sku_val}")
                 cat_name_raw = _cell_str(row_dict, col_map, "category", "")
-                cat_id = categories.get(strip_accents_and_normalize(cat_name_raw), default_cat_id)
+                norm_cat = strip_accents_and_normalize(cat_name_raw)
+                if cat_name_raw and norm_cat and norm_cat not in categories:
+                    new_cat_id = execute_insert_and_get_id(
+                        cursor,
+                        "INSERT INTO categories (name, description) OUTPUT INSERTED.id VALUES (?, ?)",
+                        "INSERT INTO categories (name, description) VALUES (?, ?)",
+                        (cat_name_raw, "")
+                    )
+                    if new_cat_id:
+                        categories[norm_cat] = new_cat_id
+                cat_id = categories.get(norm_cat, default_cat_id)
 
                 s_price = _cell_float(row_dict, col_map, "selling_price")
                 c_price = _cell_float(row_dict, col_map, "cost_price")

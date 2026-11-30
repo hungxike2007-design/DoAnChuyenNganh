@@ -110,10 +110,40 @@ def list_expenses_history(
 ):
     """Lấy danh sách các kỳ đã cấu hình chi phí vận hành."""
     try:
-        history = FinancialService.get_expenses_history()
+        uid = current_user.get("user_id") or current_user.get("sub")
+        uid_int = int(uid) if uid is not None else None
+        role = (current_user.get("role") or "user").lower()
+        history = FinancialService.get_expenses_history(user_id=uid_int, role=role)
         return {"success": True, "data": history}
     except Exception as e:
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
             detail=f"Lỗi khi tải lịch sử chi phí: {str(e)}"
         )
+
+
+@router.delete("/expenses/{expense_id}")
+def delete_expense(
+    expense_id: int,
+    request: Request,
+    current_user: dict = Depends(require_roles("admin", "manager", "sales", "user"))
+):
+    """Xóa chi phí OPEX theo ID (chỉ chủ sở hữu hoặc Admin)."""
+    try:
+        uid = int(current_user.get("sub") or 0)
+        role = (current_user.get("role") or "user").lower()
+        info = FinancialService.delete_expense(
+            expense_id=expense_id,
+            user_id=uid,
+            role=role,
+            user_email=str(current_user.get("email") or ""),
+            ip_address=request.client.host if request and request.client else "",
+            user_agent=request.headers.get("user-agent", "") if request else ""
+        )
+        return {"success": True, "message": f"Đã xóa chi phí OPEX kỳ {info['month_year']}!"}
+    except LookupError as e:
+        raise HTTPException(status_code=404, detail=str(e))
+    except PermissionError as e:
+        raise HTTPException(status_code=403, detail=str(e))
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"Lỗi khi xóa chi phí: {str(e)}")

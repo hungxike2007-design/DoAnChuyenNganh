@@ -253,6 +253,7 @@ def init_db():
         CREATE TABLE IF NOT EXISTS users (
             id INTEGER PRIMARY KEY AUTOINCREMENT, full_name TEXT NOT NULL, email TEXT UNIQUE NOT NULL,
             password_hash TEXT NOT NULL, role TEXT DEFAULT 'user', avatar_url TEXT DEFAULT '',
+            is_active INTEGER NOT NULL DEFAULT 1,
             created_at TEXT DEFAULT CURRENT_TIMESTAMP, updated_at TEXT DEFAULT CURRENT_TIMESTAMP
         );
         CREATE TABLE IF NOT EXISTS password_resets (
@@ -289,7 +290,7 @@ def init_db():
             id INTEGER PRIMARY KEY AUTOINCREMENT, month_year TEXT NOT NULL, channel TEXT DEFAULT 'All',
             rent_expense REAL DEFAULT 0, salary_expense REAL DEFAULT 0, marketing_expense REAL DEFAULT 0,
             utilities_expense REAL DEFAULT 0, other_expense REAL DEFAULT 0, note TEXT DEFAULT '',
-            updated_by INTEGER, updated_at TEXT DEFAULT CURRENT_TIMESTAMP, UNIQUE(month_year, channel)
+            updated_by INTEGER, updated_at TEXT DEFAULT CURRENT_TIMESTAMP, UNIQUE(month_year, channel, updated_by)
         );
         CREATE TABLE IF NOT EXISTS user_product_prices (
             id INTEGER PRIMARY KEY AUTOINCREMENT, user_id INTEGER NOT NULL, product_id INTEGER NOT NULL,

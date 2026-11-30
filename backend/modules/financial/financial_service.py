@@ -35,6 +35,13 @@ class FinancialService:
         cursor = conn.cursor()
 
         try:
+            date_col = "o.order_date"
+            if DB_TYPE != "mssql":
+                cursor.execute("PRAGMA table_info(orders)")
+                cols = {row.get("name") if isinstance(row, dict) else row[1] for row in cursor.fetchall()}
+                if "order_date" not in cols:
+                    date_col = "o.created_at"
+
             # 1. Hàm phụ trợ lấy số liệu đơn hàng theo kỳ
             def fetch_order_metrics(target_month: str):
                 channel_filter = ""
@@ -49,11 +56,11 @@ class FinancialService:
                     user_filter = " AND o.user_id = ?"
                     params.append(user_id)
 
-                # Query doanh thu đơn hoàn thành
+                # Query doanh thu đơn hoàn thành theo ngày đặt hàng thực tế (order_date)
                 if DB_TYPE == "mssql":
-                    date_cond = "FORMAT(o.created_at, 'yyyy-MM') = ?"
+                    date_cond = f"FORMAT({date_col}, 'yyyy-MM') = ?"
                 else:
-                    date_cond = "strftime('%Y-%m', o.created_at) = ?"
+                    date_cond = f"strftime('%Y-%m', {date_col}) = ?"
 
                 query_orders = f"""
                     SELECT 
@@ -100,14 +107,40 @@ class FinancialService:
             curr_metrics = fetch_order_metrics(month_str)
             prev_metrics = fetch_order_metrics(prev_month_str)
 
-            # 2. Lấy chi phí vận hành (OPEX) từ bảng financial_expenses
+            has_exp_user_col = True
+            has_exp_id_col = True
+            if DB_TYPE != "mssql":
+                cursor.execute("PRAGMA table_info(financial_expenses)")
+                exp_cols = {row.get("name") if isinstance(row, dict) else row[1] for row in cursor.fetchall()}
+                has_exp_user_col = "updated_by" in exp_cols
+                has_exp_id_col = "id" in exp_cols
+
+            # 2. Lấy chi phí vận hành (OPEX) từ bảng financial_expenses (tách riêng theo user)
             def fetch_opex(target_month: str):
-                cursor.execute("""
-                    SELECT rent_expense, salary_expense, marketing_expense, utilities_expense, other_expense, note
-                    FROM financial_expenses
-                    WHERE month_year = ? AND channel = 'All'
-                """, (target_month,))
-                row = cursor.fetchone() or {}
+                id_col = "id, " if has_exp_id_col else ""
+                if has_exp_user_col and user_id is not None:
+                    cursor.execute(f"""
+                        SELECT {id_col}rent_expense, salary_expense, marketing_expense, utilities_expense, other_expense, note
+                        FROM financial_expenses
+                        WHERE month_year = ? AND channel = 'All' AND updated_by = ?
+                    """, (target_month, user_id))
+                    row = cursor.fetchone()
+                    if not row and role in ("admin", "manager"):
+                        cursor.execute(f"""
+                            SELECT {id_col}rent_expense, salary_expense, marketing_expense, utilities_expense, other_expense, note
+                            FROM financial_expenses
+                            WHERE month_year = ? AND channel = 'All'
+                            ORDER BY id DESC
+                        """, (target_month,))
+                        row = cursor.fetchone()
+                else:
+                    cursor.execute(f"""
+                        SELECT {id_col}rent_expense, salary_expense, marketing_expense, utilities_expense, other_expense, note
+                        FROM financial_expenses
+                        WHERE month_year = ? AND channel = 'All'
+                    """, (target_month,))
+                    row = cursor.fetchone()
+                row = row or {}
                 rent = float(row.get("rent_expense") or 0)
                 sal = float(row.get("salary_expense") or 0)
                 mkt = float(row.get("marketing_expense") or 0)
@@ -116,6 +149,7 @@ class FinancialService:
                 note = row.get("note") or ""
                 total = rent + sal + mkt + util + oth
                 return {
+                    "id": row.get("id"),
                     "rent": rent,
                     "salary": sal,
                     "marketing": mkt,
@@ -327,16 +361,20 @@ class FinancialService:
         cursor = conn.cursor()
 
         try:
-            cursor.execute("SELECT rent_expense, salary_expense, marketing_expense, utilities_expense, other_expense FROM financial_expenses WHERE month_year = ? AND channel = ?", (month_year, channel))
+            owner_id = int(user_id) if user_id is not None else 0
+            cursor.execute(
+                "SELECT rent_expense, salary_expense, marketing_expense, utilities_expense, other_expense FROM financial_expenses WHERE month_year = ? AND channel = ? AND COALESCE(updated_by, 0) = ?",
+                (month_year, channel, owner_id)
+            )
             old_expenses = cursor.fetchone()
             if DB_TYPE == "mssql":
                 upsert_sql = """
-                    IF EXISTS (SELECT 1 FROM financial_expenses WHERE month_year = ? AND channel = ?)
+                    IF EXISTS (SELECT 1 FROM financial_expenses WHERE month_year = ? AND channel = ? AND COALESCE(updated_by, 0) = ?)
                     BEGIN
                         UPDATE financial_expenses
                         SET rent_expense = ?, salary_expense = ?, marketing_expense = ?,
                             utilities_expense = ?, other_expense = ?, note = ?, updated_by = ?, updated_at = GETDATE()
-                        WHERE month_year = ? AND channel = ?
+                        WHERE month_year = ? AND channel = ? AND COALESCE(updated_by, 0) = ?
                     END
                     ELSE
                     BEGIN
@@ -345,26 +383,25 @@ class FinancialService:
                     END
                 """
                 cursor.execute(upsert_sql, (
-                    month_year, channel,
-                    rent, salary, marketing, utilities, other, note, user_id,
-                    month_year, channel,
-                    month_year, channel, rent, salary, marketing, utilities, other, note, user_id
+                    month_year, channel, owner_id,
+                    rent, salary, marketing, utilities, other, note, owner_id,
+                    month_year, channel, owner_id,
+                    month_year, channel, rent, salary, marketing, utilities, other, note, owner_id
                 ))
             else:
                 upsert_sql = """
                     INSERT INTO financial_expenses (month_year, channel, rent_expense, salary_expense, marketing_expense, utilities_expense, other_expense, note, updated_by, updated_at)
                     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, CURRENT_TIMESTAMP)
-                    ON CONFLICT(month_year, channel) DO UPDATE SET
+                    ON CONFLICT(month_year, channel, updated_by) DO UPDATE SET
                         rent_expense = excluded.rent_expense,
                         salary_expense = excluded.salary_expense,
                         marketing_expense = excluded.marketing_expense,
                         utilities_expense = excluded.utilities_expense,
                         other_expense = excluded.other_expense,
                         note = excluded.note,
-                        updated_by = excluded.updated_by,
                         updated_at = CURRENT_TIMESTAMP
                 """
-                cursor.execute(upsert_sql, (month_year, channel, rent, salary, marketing, utilities, other, note, user_id))
+                cursor.execute(upsert_sql, (month_year, channel, rent, salary, marketing, utilities, other, note, owner_id))
 
             conn.commit()
             from backend.modules.audit.audit_service import AuditService
@@ -377,17 +414,61 @@ class FinancialService:
             conn.close()
 
     @staticmethod
-    def get_expenses_history() -> List[Dict[str, Any]]:
+    def get_expenses_history(user_id: Optional[int] = None, role: str = "admin") -> List[Dict[str, Any]]:
         """Lấy danh sách các kỳ đã cấu hình chi phí vận hành."""
         conn = get_db_connection()
         cursor = conn.cursor()
         try:
-            cursor.execute("""
-                SELECT id, month_year, channel, rent_expense, salary_expense, marketing_expense,
-                       utilities_expense, other_expense, note, updated_at
-                FROM financial_expenses
-                ORDER BY month_year DESC
-            """)
+            if role in ("sales", "user") and user_id is not None:
+                cursor.execute("""
+                    SELECT id, month_year, channel, rent_expense, salary_expense, marketing_expense,
+                           utilities_expense, other_expense, note, updated_at
+                    FROM financial_expenses
+                    WHERE updated_by = ?
+                    ORDER BY month_year DESC
+                """, (user_id,))
+            else:
+                cursor.execute("""
+                    SELECT id, month_year, channel, rent_expense, salary_expense, marketing_expense,
+                           utilities_expense, other_expense, note, updated_at
+                    FROM financial_expenses
+                    ORDER BY month_year DESC
+                """)
             return cursor.fetchall()
+        finally:
+            conn.close()
+
+    @staticmethod
+    def delete_expense(
+        expense_id: int,
+        user_id: int,
+        role: str = "user",
+        user_email: str = "",
+        ip_address: str = "",
+        user_agent: str = ""
+    ) -> dict:
+        """Xóa một kỳ chi phí OPEX (chỉ chủ sở hữu hoặc Admin)."""
+        conn = get_db_connection()
+        cursor = conn.cursor()
+        try:
+            cursor.execute("SELECT id, month_year, channel, updated_by, rent_expense, salary_expense, marketing_expense, utilities_expense, other_expense FROM financial_expenses WHERE id = ?", (expense_id,))
+            row = cursor.fetchone()
+            if not row:
+                raise LookupError("Không tìm thấy bản ghi chi phí vận hành.")
+            owner = row.get("updated_by")
+            if role != "admin" and owner != user_id:
+                raise PermissionError("Bạn chỉ có quyền xóa chi phí OPEX do chính mình tạo.")
+
+            cursor.execute("DELETE FROM financial_expenses WHERE id = ?", (expense_id,))
+            conn.commit()
+
+            from backend.modules.audit.audit_service import AuditService
+            AuditService.record_audit(
+                "DELETE_OPEX", "financial_expenses", f"{row.get('month_year')}:{row.get('channel')}",
+                user_id, user_email, role,
+                {"rent": float(row.get("rent_expense") or 0), "salary": float(row.get("salary_expense") or 0)},
+                None, ip_address, user_agent
+            )
+            return {"month_year": row.get("month_year"), "channel": row.get("channel")}
         finally:
             conn.close()
