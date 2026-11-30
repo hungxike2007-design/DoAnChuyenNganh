@@ -5,7 +5,10 @@
  */
 
 let allProducts = [];
+let displayedProducts = [];
 let editingProductId = null;
+let stockTargetProductId = null;
+let selectNewCategoryInProductModal = false;
 
 document.addEventListener('DOMContentLoaded', async () => {
   // Chỉ Admin, Manager, Sales mới có quyền vào quản lý kho hàng. User (Khách hàng) tuyệt đối bị chặn!
@@ -14,14 +17,8 @@ document.addEventListener('DOMContentLoaded', async () => {
   const user = getUser();
   const role = (user && user.role ? user.role : 'user').toLowerCase();
 
-  // Nếu là Sales hoặc User/Khách Hàng, ẩn quyền thêm/import sản phẩm và ẩn cột chi phí giá vốn (bảo mật tài chính)
+  // Nếu là Sales hoặc User/Khách Hàng, ẩn cột chi phí giá vốn (bảo mật tài chính) nhưng vẫn cho quản lý kho riêng
   if (role === 'sales' || role === 'user') {
-    const addBtn = document.getElementById('btn-add-product');
-    if (addBtn) addBtn.style.display = 'none';
-
-    const importBtn = document.getElementById('btn-import-product');
-    if (importBtn) importBtn.style.display = 'none';
-
     const invCard = document.getElementById('kpi-inventory-value-card');
     if (invCard) invCard.style.display = 'none';
 
@@ -47,6 +44,22 @@ document.addEventListener('DOMContentLoaded', async () => {
     addForm.addEventListener('submit', async (e) => {
       e.preventDefault();
       await handleAddProduct();
+    });
+  }
+
+  const catForm = document.getElementById('add-category-form');
+  if (catForm) {
+    catForm.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      await handleCreateCategory();
+    });
+  }
+
+  const stockForm = document.getElementById('add-stock-form');
+  if (stockForm) {
+    stockForm.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      await handleAddStock();
     });
   }
 });
@@ -118,6 +131,7 @@ function filterAndRenderProducts() {
 }
 
 function renderProductsTable(products) {
+  displayedProducts = products || [];
   const tbody = document.getElementById('products-tbody');
   if (!tbody) return;
 
@@ -151,9 +165,17 @@ function renderProductsTable(products) {
             </span>
           </td>
           <td>
-            <a href="/frontend/ai/ai-copilot.html" class="link-highlight" style="font-size:12px; font-weight:600; color:#2563eb !important;">
-              <i class="fa-solid fa-comments" style="color:#2563eb; margin-right:4px;"></i> ${role === 'sales' ? 'Tư vấn bán hàng' : 'Hỏi AI sản phẩm'}
-            </a>
+            <div style="display:inline-flex; gap:6px; align-items:center;">
+              <button type="button" class="btn btn-secondary" onclick="openAddStockModal(${Number(p.id)})" style="padding:4px 8px; font-size:11.5px;" title="Nhập thêm tồn kho">
+                <i class="fa-solid fa-boxes-stacked" style="color:#16a34a;"></i> +Kho
+              </button>
+              <button type="button" class="btn btn-secondary" onclick="handleDeleteProduct(${Number(p.id)})" style="padding:4px 8px; font-size:11.5px;" title="Ngừng bán / Xóa">
+                <i class="fa-solid fa-trash-can" style="color:#dc2626;"></i>
+              </button>
+              <a href="/frontend/ai/ai-copilot.html" class="link-highlight" style="font-size:12px; font-weight:600; color:#2563eb !important; margin-left:4px;">
+                <i class="fa-solid fa-comments" style="color:#2563eb; margin-right:4px;"></i> ${role === 'sales' ? 'Tư vấn' : 'Hỏi AI'}
+              </a>
+            </div>
           </td>
         </tr>
       `;
@@ -184,7 +206,10 @@ function renderProductsTable(products) {
         </td>
         <td>
           <div style="display:inline-flex; gap:6px; align-items:center;">
-            <button type="button" class="btn btn-secondary" onclick="openEditProductModal(${Number(p.id)})" style="padding:4px 8px; font-size:11.5px;" title="Sửa / Nhập kho">
+            <button type="button" class="btn btn-secondary" onclick="openAddStockModal(${Number(p.id)})" style="padding:4px 8px; font-size:11.5px;" title="Nhập thêm tồn kho">
+              <i class="fa-solid fa-boxes-stacked" style="color:#16a34a;"></i> +Kho
+            </button>
+            <button type="button" class="btn btn-secondary" onclick="openEditProductModal(${Number(p.id)})" style="padding:4px 8px; font-size:11.5px;" title="Sửa sản phẩm">
               <i class="fa-solid fa-pen-to-square" style="color:#2563eb;"></i>
             </button>
             <button type="button" class="btn btn-secondary" onclick="handleDeleteProduct(${Number(p.id)})" style="padding:4px 8px; font-size:11.5px;" title="Ngừng bán / Xóa">
@@ -291,4 +316,120 @@ function closeAddModal() {
   editingProductId = null;
   const modal = document.getElementById('add-product-modal');
   if (modal) modal.style.display = 'none';
+}
+
+function openAddCategoryModal(fromProductModal = false) {
+  selectNewCategoryInProductModal = !!fromProductModal;
+  const nameEl = document.getElementById('cat-modal-name');
+  const descEl = document.getElementById('cat-modal-desc');
+  if (nameEl) nameEl.value = '';
+  if (descEl) descEl.value = '';
+  const modal = document.getElementById('add-category-modal');
+  if (modal) modal.style.display = 'flex';
+  if (nameEl) nameEl.focus();
+}
+
+function closeAddCategoryModal() {
+  const modal = document.getElementById('add-category-modal');
+  if (modal) modal.style.display = 'none';
+}
+
+async function handleCreateCategory() {
+  const name = (document.getElementById('cat-modal-name')?.value || '').trim();
+  const description = (document.getElementById('cat-modal-desc')?.value || '').trim();
+  if (!name) {
+    showToast('Vui lòng nhập tên danh mục!', 'warning');
+    return;
+  }
+  try {
+    const res = await apiRequest('/api/products/categories', {
+      method: 'POST',
+      body: JSON.stringify({ name, description })
+    });
+    if (res.success) {
+      showToast(res.message || 'Đã thêm danh mục!', 'success');
+      closeAddCategoryModal();
+      await loadCategories();
+      if (selectNewCategoryInProductModal && res.data && res.data.id) {
+        const modalCat = document.getElementById('modal-category');
+        if (modalCat) modalCat.value = String(res.data.id);
+      }
+    }
+  } catch (err) {
+    showToast('Lỗi thêm danh mục: ' + err.message, 'error');
+  }
+}
+
+function openAddStockModal(productId) {
+  const prod = allProducts.find(p => Number(p.id) === Number(productId));
+  if (!prod) return;
+  stockTargetProductId = Number(productId);
+  const nameEl = document.getElementById('stock-modal-prod-name');
+  const curEl = document.getElementById('stock-modal-current');
+  const qtyEl = document.getElementById('stock-modal-qty');
+  if (nameEl) nameEl.textContent = `${prod.name} (${prod.sku})`;
+  if (curEl) curEl.textContent = `Tồn kho hiện tại: ${Number(prod.stock_quantity || 0).toLocaleString('vi-VN')}`;
+  if (qtyEl) qtyEl.value = '';
+  const modal = document.getElementById('add-stock-modal');
+  if (modal) modal.style.display = 'flex';
+  if (qtyEl) qtyEl.focus();
+}
+
+function closeAddStockModal() {
+  stockTargetProductId = null;
+  const modal = document.getElementById('add-stock-modal');
+  if (modal) modal.style.display = 'none';
+}
+
+async function handleAddStock() {
+  if (!stockTargetProductId) return;
+  const addQuantity = parseInt(document.getElementById('stock-modal-qty')?.value || '0', 10);
+  if (!Number.isInteger(addQuantity) || addQuantity <= 0) {
+    showToast('Số lượng nhập thêm phải lớn hơn 0!', 'warning');
+    return;
+  }
+  try {
+    const res = await apiRequest(`/api/products/${stockTargetProductId}/stock`, {
+      method: 'PATCH',
+      body: JSON.stringify({ addQuantity })
+    });
+    if (res.success) {
+      showToast(res.message || 'Đã nhập kho thành công!', 'success');
+      closeAddStockModal();
+      await loadProducts();
+    }
+  } catch (err) {
+    showToast('Lỗi nhập kho: ' + err.message, 'error');
+  }
+}
+
+async function exportProductsExcel() {
+  const list = displayedProducts.length > 0 ? displayedProducts : allProducts;
+  if (!list || list.length === 0) {
+    showToast('Không có dữ liệu sản phẩm để xuất!', 'warning');
+    return;
+  }
+  const user = getUser();
+  const role = (user && user.role ? user.role : 'user').toLowerCase();
+  const isStaff = (role === 'sales' || role === 'user');
+
+  const rows = isStaff
+    ? [
+        ['Mã SKU', 'Tên Sản Phẩm', 'Danh Mục', 'Giá Bán (VNĐ)', 'Số Lượng Tồn'],
+        ...list.map(p => [p.sku || '', p.name || '', p.category_name || 'Khác', Number(p.selling_price || 0), Number(p.stock_quantity || 0)])
+      ]
+    : [
+        ['Mã SKU', 'Tên Sản Phẩm', 'Danh Mục', 'Giá Vốn (VNĐ)', 'Giá Bán (VNĐ)', 'Biên Lợi Nhuận (%)', 'Số Lượng Tồn'],
+        ...list.map(p => {
+          const margin = p.selling_price > 0 ? Number((((p.selling_price - p.cost_price) / p.selling_price) * 100).toFixed(1)) : 0;
+          return [p.sku || '', p.name || '', p.category_name || 'Khác', Number(p.cost_price || 0), Number(p.selling_price || 0), margin, Number(p.stock_quantity || 0)];
+        })
+      ];
+
+  try {
+    await exportRowsToExcel('danh_sach_san_pham', 'Kho Hang', rows);
+    showToast('Đã xuất danh sách sản phẩm Excel (.xlsx)!', 'success');
+  } catch (err) {
+    showToast('Lỗi xuất Excel: ' + err.message, 'error');
+  }
 }

@@ -382,32 +382,29 @@ async function handleSaveOpex(e) {
 // XUẤT BÁO CÁO CSV (UTF-8 BOM CHO EXCEL)
 // ==========================================
 
-function exportPnlCsv() {
+async function exportPnlCsv() {
   if (!currentPnlData || !currentPnlData.statement) {
     showToast('Chưa có dữ liệu báo cáo để xuất!', 'warning');
     return;
   }
 
   const p = currentPnlData.period;
-  let csv = '\uFEFF'; // UTF-8 BOM
-  csv += `BÁO CÁO KẾT QUẢ HOẠT ĐỘNG KINH DOANH (P&L)\n`;
-  csv += `Kỳ báo cáo: Tháng ${p.month}/${p.year} (Kênh: ${p.channel})\n`;
-  csv += `Ngày xuất báo cáo: ${new Date().toLocaleDateString('vi-VN')}\n\n`;
-  csv += `Mã số,Chỉ tiêu tài chính,Kỳ này (VNĐ),Tỷ trọng (%),Kỳ trước (VNĐ),Biến động MoM (%)\n`;
+  const rows = [
+    ['Mã số', 'Chỉ tiêu tài chính', 'Kỳ này (VNĐ)', 'Tỷ trọng (%)', 'Kỳ trước (VNĐ)', 'Biến động MoM (%)'],
+    ...currentPnlData.statement.map(item => [
+      item.code,
+      String(item.label || '').trim(),
+      item.current,
+      `${item.share_pct}%`,
+      item.previous,
+      `${item.mom_growth}%`
+    ])
+  ];
 
-  currentPnlData.statement.forEach(item => {
-    const label = `"${item.label.replace(/"/g, '""').trim()}"`;
-    csv += `"${item.code}",${label},${item.current},${item.share_pct}%,${item.previous},${item.mom_growth}%\n`;
-  });
-
-  const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement('a');
-  a.href = url;
-  a.download = `Bao_Cao_PnL_Thang_${p.month}_${p.year}.csv`;
-  document.body.appendChild(a);
-  a.click();
-  document.body.removeChild(a);
-  URL.revokeObjectURL(url);
-  showToast('Đã xuất file CSV thành công!', 'success');
+  try {
+    await exportRowsToExcel(`Bao_Cao_PnL_Thang_${p.month}_${p.year}`, `PnL ${p.month}-${p.year}`, rows);
+    showToast('Đã xuất file Excel (.xlsx) thành công!', 'success');
+  } catch (err) {
+    showToast('Lỗi xuất Excel: ' + err.message, 'error');
+  }
 }

@@ -10,12 +10,21 @@ Các Endpoint:
 ==============================================================================
 """
 
+import io
+import re
 from fastapi import APIRouter, UploadFile, File, Depends, HTTPException, Response, Request
-from typing import Optional
+from pydantic import BaseModel
+from typing import Any, List, Optional
 from backend.modules.auth.auth_router import get_current_user, require_roles
 from backend.modules.orders.import_service import ImportService
 
 router = APIRouter(prefix="/api/import", tags=["Data Import (Excel & CSV)"])
+
+
+class ExportExcelRequest(BaseModel):
+    filename: str = "export"
+    sheetName: str = "Data"
+    rows: List[List[Any]]
 
 
 @router.post("/orders")
@@ -111,4 +120,50 @@ def download_product_template():
         headers={
             "Content-Disposition": "attachment; filename=mau_import_san_pham.csv"
         }
+    )
+
+
+@router.post("/export-xlsx")
+def export_xlsx(req: ExportExcelRequest, user: dict = Depends(get_current_user)):
+    """Xuất dữ liệu bảng sang file Excel (.xlsx) chuẩn, không lỗi tách cột trên WPS/Excel mọi locale."""
+    if not req.rows:
+        raise HTTPException(status_code=400, detail="Không có dữ liệu để xuất file Excel.")
+    if len(req.rows) > 5000:
+        raise HTTPException(status_code=400, detail="Số dòng xuất tối đa 5000 dòng mỗi lần.")
+
+    import openpyxl
+    from openpyxl.styles import Font, PatternFill
+    from openpyxl.utils import get_column_letter
+
+    wb = openpyxl.Workbook()
+    ws = wb.active
+    assert ws is not None
+    sheet_title = re.sub(r"[\\/*?:\[\]]", "_", req.sheetName or "Data").strip()[:31] or "Data"
+    ws.title = sheet_title
+
+    for r_idx, row in enumerate(req.rows, start=1):
+        clean_row = []
+        for cell in row:
+            if isinstance(cell, str) and cell.startswith(("=", "+", "@")):
+                clean_row.append("'" + cell)
+            else:
+                clean_row.append(cell)
+        ws.append(clean_row)
+        if r_idx == 1:
+            for c_idx in range(1, len(clean_row) + 1):
+                c = ws.cell(row=1, column=c_idx)
+                c.font = Font(bold=True, color="0F172A")
+                c.fill = PatternFill(start_color="F1F5F9", end_color="F1F5F9", fill_type="solid")
+
+    for col_idx, col in enumerate(ws.columns, start=1):
+        max_len = max((len(str(cell.value or "")) for cell in col), default=8)
+        ws.column_dimensions[get_column_letter(col_idx)].width = min(max(max_len + 4, 12), 45)
+
+    buf = io.BytesIO()
+    wb.save(buf)
+    safe_base = re.sub(r"[^a-zA-Z0-9_-]", "_", req.filename.removesuffix(".xlsx")) or "export"
+    return Response(
+        content=buf.getvalue(),
+        media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        headers={"Content-Disposition": f'attachment; filename="{safe_base}.xlsx"'},
     )

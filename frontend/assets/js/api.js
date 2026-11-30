@@ -219,6 +219,29 @@ function formatVND(number) {
   return new Intl.NumberFormat('vi-VN', { style: 'currency', currency: 'VND' }).format(number);
 }
 
+// Xuất bảng dữ liệu ra file Excel (.xlsx) chuẩn qua backend openpyxl
+async function exportRowsToExcel(filenameBase, sheetName, rows) {
+  const response = await fetch(`${API_BASE}/api/import/export-xlsx`, {
+    method: 'POST',
+    credentials: 'same-origin',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ filename: filenameBase, sheetName, rows })
+  });
+  if (!response.ok) {
+    const err = await response.json().catch(() => ({}));
+    throw new Error(err.detail || `Lỗi xuất file Excel (${response.status})`);
+  }
+  const blob = await response.blob();
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = `${filenameBase}.xlsx`;
+  document.body.appendChild(link);
+  link.click();
+  document.body.removeChild(link);
+  URL.revokeObjectURL(url);
+}
+
 // Kiểm tra phiên đăng nhập và bảo vệ trang
 function requireAuth() {
   const user = getUser();

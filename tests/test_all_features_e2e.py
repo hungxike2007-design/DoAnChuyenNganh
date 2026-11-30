@@ -552,3 +552,21 @@ class TestImportModule:
 
         res_prod = self.admin.post("/api/import/products", files={"file": ("junk_prod.csv", junk_csv, "text/csv")})
         assert res_prod.status_code == 400
+
+    def test_export_xlsx_valid_workbook(self):
+        import io
+        import openpyxl
+        res = self.admin.post("/api/import/export-xlsx", json={
+            "filename": "ma_tran_pivot",
+            "sheetName": "Pivot Matrix",
+            "rows": [
+                ["Kênh Bán Hàng", "Thời trang nam nữ", "TỔNG HÀNG"],
+                ["Shopee", 1960000, 2260000],
+            ]
+        })
+        assert res.status_code == 200
+        wb = openpyxl.load_workbook(io.BytesIO(res.content))
+        ws = wb.active
+        assert ws is not None
+        assert ws["A1"].value == "Kênh Bán Hàng"
+        assert ws["B2"].value == 1960000

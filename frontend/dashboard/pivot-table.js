@@ -321,7 +321,7 @@ async function loadAiInsight() {
 /**
  * 5. Xuất bảng ma trận ra file CSV
  */
-function exportMatrixCsv() {
+async function exportMatrixCsv() {
   if (!currentPivotData) {
     showToast('Chưa có dữ liệu ma trận để xuất file!', 'warning');
     return;
@@ -336,30 +336,22 @@ function exportMatrixCsv() {
   const colTotals = currentPivotData.col_totals || [];
   const grandTotal = currentPivotData.grand_total || 0;
 
-  let csvContent = '\uFEFF'; // BOM UTF-8 chống lỗi font tiếng Việt trong Excel
-  // Dòng tiêu đề
-  csvContent += `"${rowLabel} \\ ${colLabel}",` + colHeaders.map(c => `"${c}"`).join(',') + ',"TỔNG HÀNG"\n';
+  const rows = [
+    [`${rowLabel} \\ ${colLabel}`, ...colHeaders, 'TỔNG HÀNG'],
+    ...matrix.map((row, rIdx) => [rowHeaders[rIdx] || '', ...row, rowTotals[rIdx] || 0]),
+    ['TỔNG CỘT', ...colTotals, grandTotal]
+  ];
 
-  // Các dòng dữ liệu
-  matrix.forEach((row, rIdx) => {
-    const rName = rowHeaders[rIdx] || '';
-    const rowCells = row.map(v => v.toString()).join(',');
-    const rTot = rowTotals[rIdx] || 0;
-    csvContent += `"${rName}",${rowCells},${rTot}\n`;
-  });
-
-  // Dòng tổng cộng
-  csvContent += `"TỔNG CỘT",` + colTotals.map(c => c.toString()).join(',') + `,${grandTotal}\n`;
-
-  const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
-  const url = URL.createObjectURL(blob);
-  const link = document.createElement('a');
-  link.setAttribute('href', url);
-  link.setAttribute('download', `ma_tran_pivot_${currentPivotData.row_dimension}_${currentPivotData.col_dimension}.csv`);
-  document.body.appendChild(link);
-  link.click();
-  document.body.removeChild(link);
-  showToast('Đã xuất file CSV thành công!', 'success');
+  try {
+    await exportRowsToExcel(
+      `ma_tran_pivot_${currentPivotData.row_dimension}_${currentPivotData.col_dimension}`,
+      'Pivot Matrix',
+      rows
+    );
+    showToast('Đã xuất file Excel (.xlsx) thành công!', 'success');
+  } catch (err) {
+    showToast('Lỗi xuất Excel: ' + err.message, 'error');
+  }
 }
 
 // Helper formats

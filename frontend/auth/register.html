@@ -4,75 +4,126 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Đăng Ký Tài Khoản | Hệ Thống Phân Tích Doanh Thu AI</title>
-  <link rel="stylesheet" href="/frontend/assets/css/main.css">
-  <link rel="stylesheet" href="auth.css">
+  <link rel="stylesheet" href="/frontend/assets/css/main.css?v=20261130_02">
+  <link rel="stylesheet" href="auth.css?v=20261130_02">
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
 </head>
 <body>
-  <div class="auth-wrapper">
-    <div class="auth-card" style="max-width:480px;">
-      <div class="auth-header">
-        <div class="auth-logo">
-          <i class="fa-solid fa-user-plus" style="color:#fff;"></i>
+  <div class="auth-split">
+    <section class="auth-showcase" aria-hidden="true">
+      <div class="showcase-brand">
+        <div class="showcase-mark">
+          <i class="fa-solid fa-chart-line"></i>
         </div>
-        <h2>Tạo Tài Khoản Mới</h2>
-        <p>Tham gia quản lý & tối ưu doanh số bán hàng đa kênh</p>
+        <div>
+          <div class="showcase-brand-name">REVENUE SYSTEM</div>
+          <div class="showcase-brand-sub">Business Intelligence &amp; AI Portal</div>
+        </div>
       </div>
 
-      <form id="register-form">
-        <div class="form-group">
-          <label for="fullName">Họ và tên</label>
-          <div class="input-container">
-            <input type="text" id="fullName" required placeholder="Nguyễn Văn A">
-            <i class="fa-solid fa-user field-icon"></i>
+      <div class="showcase-center">
+        <div class="showcase-eyebrow">Khởi tạo không gian làm việc</div>
+        <h1>Quản lý đơn hàng, tồn kho và dòng tiền tập trung.</h1>
+        <p>Tạo tài khoản cá nhân để theo dõi doanh thu bán hàng đa kênh, nhập file Excel/CSV nhanh và khai thác trợ lý Gemini AI.</p>
+
+        <div class="showcase-preview">
+          <div class="preview-head">
+            <span>Tự động hóa vận hành</span>
+            <span class="preview-pill">Multi-Tenant</span>
+          </div>
+          <div class="preview-metrics">
+            <div class="preview-metric">
+              <span>Import Excel/CSV</span>
+              <strong>Tức thì</strong>
+            </div>
+            <div class="preview-metric">
+              <span>Kho hàng riêng</span>
+              <strong>Cô lập 100%</strong>
+            </div>
+            <div class="preview-metric">
+              <span>AI Copilot</span>
+              <strong>24/7</strong>
+            </div>
           </div>
         </div>
-
-        <div class="form-group">
-          <label for="email">Địa chỉ Email</label>
-          <div class="input-container">
-            <input type="email" id="email" required placeholder="name@company.com">
-            <i class="fa-solid fa-envelope field-icon"></i>
-          </div>
-        </div>
-
-        <div class="form-group">
-          <label for="password">Mật khẩu (Tối thiểu 6 ký tự)</label>
-          <div class="input-container">
-            <input type="password" id="password" required placeholder="••••••••">
-            <i class="fa-solid fa-lock field-icon"></i>
-            <button type="button" class="btn-toggle-pw" onclick="togglePasswordVisibility('password')" title="Hiện/Ẩn mật khẩu">
-              <i class="fa-solid fa-eye"></i>
-            </button>
-          </div>
-        </div>
-
-        <div class="form-group">
-          <label for="confirmPassword">Xác nhận mật khẩu</label>
-          <div class="input-container">
-            <input type="password" id="confirmPassword" required placeholder="••••••••">
-            <i class="fa-solid fa-shield-halved field-icon"></i>
-            <button type="button" class="btn-toggle-pw" onclick="togglePasswordVisibility('confirmPassword')" title="Hiện/Ẩn mật khẩu">
-              <i class="fa-solid fa-eye"></i>
-            </button>
-          </div>
-        </div>
-
-        <button type="submit" class="btn btn-primary btn-auth-submit">
-          Tạo Tài Khoản <i class="fa-solid fa-arrow-right"></i>
-        </button>
-      </form>
-
-      <div class="auth-footer">
-        Đã có tài khoản? 
-        <a href="login.html" class="link-highlight">Đăng nhập tại đây</a>
       </div>
-    </div>
+
+      <div class="showcase-foot">
+        <span class="showcase-tag">Bảo mật JWT &amp; Bcrypt</span>
+        <span class="showcase-tag">MSSQ &amp; SQLite Dual-DB</span>
+        <span class="showcase-tag">Xuất báo cáo CSV</span>
+      </div>
+    </section>
+
+    <main class="auth-form-pane">
+      <div class="auth-form-box" style="max-width:420px;">
+        <div class="mobile-brand-bar">
+          <div class="showcase-mark" style="width:32px;height:32px;font-size:14px;">
+            <i class="fa-solid fa-chart-line"></i>
+          </div>
+          <span style="font-weight:700;font-size:14px;color:#0f172a;">REVENUE SYSTEM</span>
+        </div>
+
+        <div class="auth-header">
+          <h2>Tạo tài khoản</h2>
+          <p>Đăng ký tài khoản mới để bắt đầu quản lý đơn hàng và doanh thu.</p>
+        </div>
+
+        <form id="register-form">
+          <div class="form-group">
+            <label for="fullName">Họ và tên</label>
+            <div class="input-container">
+              <input type="text" id="fullName" required placeholder="Nguyễn Văn A">
+              <i class="fa-solid fa-user field-icon"></i>
+            </div>
+          </div>
+
+          <div class="form-group">
+            <label for="email">Địa chỉ Email</label>
+            <div class="input-container">
+              <input type="email" id="email" required placeholder="name@company.com">
+              <i class="fa-solid fa-envelope field-icon"></i>
+            </div>
+          </div>
+
+          <div class="form-group">
+            <label for="password">Mật khẩu (tối thiểu 6 ký tự)</label>
+            <div class="input-container">
+              <input type="password" id="password" required placeholder="••••••••">
+              <i class="fa-solid fa-lock field-icon"></i>
+              <button type="button" class="btn-toggle-pw" onclick="togglePasswordVisibility('password')" title="Hiện/Ẩn mật khẩu">
+                <i class="fa-solid fa-eye"></i>
+              </button>
+            </div>
+          </div>
+
+          <div class="form-group">
+            <label for="confirmPassword">Xác nhận mật khẩu</label>
+            <div class="input-container">
+              <input type="password" id="confirmPassword" required placeholder="••••••••">
+              <i class="fa-solid fa-shield-halved field-icon"></i>
+              <button type="button" class="btn-toggle-pw" onclick="togglePasswordVisibility('confirmPassword')" title="Hiện/Ẩn mật khẩu">
+                <i class="fa-solid fa-eye"></i>
+              </button>
+            </div>
+          </div>
+
+          <button type="submit" class="btn btn-primary btn-auth-submit">
+            Tạo Tài Khoản <i class="fa-solid fa-arrow-right"></i>
+          </button>
+        </form>
+
+        <div class="auth-footer">
+          Đã có tài khoản?
+          <a href="login.html" class="link-highlight">Đăng nhập tại đây</a>
+        </div>
+      </div>
+    </main>
   </div>
 
   <div id="toast-container"></div>
 
-  <script src="/frontend/assets/js/api.js?v=20261130_01"></script>
-  <script src="auth.js?v=20261130_01"></script>
+  <script src="/frontend/assets/js/api.js?v=20261130_02"></script>
+  <script src="auth.js?v=20261130_02"></script>
 </body>
 </html>

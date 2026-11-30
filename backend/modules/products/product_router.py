@@ -19,6 +19,15 @@ from backend.modules.auth.auth_router import get_current_user, require_roles
 router = APIRouter(prefix="/api/products", tags=["Products & Categories"])
 
 
+class CreateCategoryRequest(BaseModel):
+    name: str
+    description: Optional[str] = ""
+
+
+class AddStockRequest(BaseModel):
+    addQuantity: int = Field(..., gt=0, description="Số lượng nhập thêm vào kho")
+
+
 class CreateProductRequest(BaseModel):
     sku: str
     name: str
@@ -102,6 +111,77 @@ def get_categories():
     categories = [dict(r) for r in cursor.fetchall()]
     conn.close()
     return {"success": True, "data": categories}
+
+
+@router.post("/categories")
+def create_category(req: CreateCategoryRequest, user: dict = Depends(get_current_user)):
+    """Thêm danh mục sản phẩm mới."""
+    name = (req.name or "").strip()
+    if not name:
+        raise HTTPException(status_code=400, detail="Tên danh mục không được để trống.")
+    desc = (req.description or "").strip()
+
+    conn = get_db_connection()
+    cursor = conn.cursor()
+    try:
+        cursor.execute("SELECT * FROM categories WHERE LOWER(name) = LOWER(?)", (name,))
+        existing = cursor.fetchone()
+        if existing:
+            return {"success": True, "data": dict(existing), "message": f"Danh mục '{existing['name']}' đã tồn tại."}
+
+        cat_id = execute_insert_and_get_id(
+            cursor,
+            "INSERT INTO categories (name, description) VALUES (?, ?)",
+            (name, desc)
+        )
+        conn.commit()
+        return {
+            "success": True,
+            "data": {"id": cat_id, "name": name, "description": desc},
+            "message": f"Đã thêm danh mục '{name}' thành công!"
+        }
+    except Exception as e:
+        raise HTTPException(status_code=400, detail=f"Lỗi khi thêm danh mục: {str(e)}")
+    finally:
+        conn.close()
+
+
+@router.patch("/{product_id}/stock")
+def add_product_stock(product_id: int, req: AddStockRequest, request: Request, user: dict = Depends(get_current_user)):
+    """Nhập thêm số lượng tồn kho cho sản phẩm thuộc kho của chính người dùng."""
+    conn = get_db_connection()
+    cursor = conn.cursor()
+    try:
+        cursor.execute("SELECT id, name, sku, stock_quantity, user_id FROM products WHERE id = ?", (product_id,))
+        prod = cursor.fetchone()
+        if not prod:
+            raise HTTPException(status_code=404, detail="Không tìm thấy sản phẩm.")
+        prod_dict = dict(prod)
+
+        role = (user.get("role") or "user").lower()
+        uid = int(user.get("sub", 0))
+        if prod_dict.get("user_id") != uid:
+            raise HTTPException(status_code=403, detail="Bạn chỉ có quyền nhập kho cho sản phẩm của chính mình.")
+
+        old_stock = int(prod_dict.get("stock_quantity") or 0)
+        new_stock = old_stock + int(req.addQuantity)
+        cursor.execute("UPDATE products SET stock_quantity = ? WHERE id = ?", (new_stock, product_id))
+        conn.commit()
+
+        from backend.modules.audit.audit_service import AuditService
+        AuditService.record_audit(
+            "ADD_STOCK", "products", str(product_id), uid, user.get("email", ""), role,
+            {"stock_quantity": old_stock}, {"stock_quantity": new_stock, "added": req.addQuantity},
+            request.client.host if request and request.client else "",
+            request.headers.get("user-agent", "") if request else ""
+        )
+        return {
+            "success": True,
+            "stock_quantity": new_stock,
+            "message": f"Đã nhập thêm {req.addQuantity} vào '{prod_dict['name']}' (Tồn mới: {new_stock})."
+        }
+    finally:
+        conn.close()
 
 
 @router.post("/")

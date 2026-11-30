@@ -312,26 +312,31 @@ async function changeOrderStatus(orderId, oldStatus, selectEl) {
   }
 }
 
-function exportOrdersCsv() {
+async function exportOrdersCsv() {
   if (!currentOrdersList || currentOrdersList.length === 0) {
     showToast('Không có dữ liệu đơn hàng để xuất!', 'warning');
     return;
   }
-  const csvEsc = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`;
-  const headers = ['Ma Don', 'San Pham', 'Khach Hang', 'SDT', 'Kenh Ban', 'Thanh Toan', 'Thoi Gian', 'Trang Thai', 'Doanh Thu Thuan'];
-  const rows = currentOrdersList.map(o => [
-    o.order_code, o.product_summary, o.customer_name, o.customer_phone,
-    o.channel, o.payment_method, o.order_date, o.status, o.net_amount
-  ].map(csvEsc).join(','));
-  const csv = '\uFEFF' + headers.map(csvEsc).join(',') + '\n' + rows.join('\n');
-  const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
-  const link = document.createElement('a');
-  link.href = URL.createObjectURL(blob);
-  link.download = 'danh_sach_don_hang.csv';
-  document.body.appendChild(link);
-  link.click();
-  document.body.removeChild(link);
-  showToast('Đã xuất danh sách đơn hàng CSV!', 'success');
+  const rows = [
+    ['Mã Đơn', 'Sản Phẩm', 'Khách Hàng', 'SĐT', 'Kênh Bán', 'Thanh Toán', 'Thời Gian', 'Trạng Thái', 'Doanh Thu Thuần (VNĐ)'],
+    ...currentOrdersList.map(o => [
+      o.order_code || '',
+      o.product_summary || '',
+      o.customer_name || '',
+      o.customer_phone || '',
+      o.channel || '',
+      o.payment_method || '',
+      o.order_date || '',
+      o.status || '',
+      Number(o.net_amount || 0)
+    ])
+  ];
+  try {
+    await exportRowsToExcel('danh_sach_don_hang', 'Don Hang', rows);
+    showToast('Đã xuất danh sách đơn hàng Excel (.xlsx)!', 'success');
+  } catch (err) {
+    showToast('Lỗi xuất Excel: ' + err.message, 'error');
+  }
 }
 
 /* ==============================================================================

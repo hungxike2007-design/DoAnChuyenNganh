@@ -4,64 +4,119 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Đăng Nhập | Hệ Thống Phân Tích Doanh Thu AI</title>
-  <link rel="stylesheet" href="/frontend/assets/css/main.css">
-  <link rel="stylesheet" href="auth.css">
+  <link rel="stylesheet" href="/frontend/assets/css/main.css?v=20261130_02">
+  <link rel="stylesheet" href="auth.css?v=20261130_02">
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
 </head>
 <body>
-  <div class="auth-wrapper">
-    <div class="auth-card">
-      <div class="auth-header">
-        <div class="auth-logo">
-          <i class="fa-solid fa-chart-line" style="color:#fff;"></i>
+  <div class="auth-split">
+    <section class="auth-showcase" aria-hidden="true">
+      <div class="showcase-brand">
+        <div class="showcase-mark">
+          <i class="fa-solid fa-chart-line"></i>
         </div>
-        <h2>Chào Mừng Trở Lại</h2>
-        <p>Đăng nhập hệ thống phân tích doanh thu & tối ưu kinh doanh</p>
+        <div>
+          <div class="showcase-brand-name">REVENUE SYSTEM</div>
+          <div class="showcase-brand-sub">Business Intelligence &amp; AI Portal</div>
+        </div>
       </div>
 
-      <form id="login-form">
-        <div class="form-group">
-          <label for="email">Địa chỉ Email</label>
-          <div class="input-container">
-            <input type="email" id="email" required placeholder="admin@dacn.vn" autocomplete="username">
-            <i class="fa-solid fa-envelope field-icon"></i>
+      <div class="showcase-center">
+        <div class="showcase-eyebrow">Nền tảng phân tích bán lẻ đa kênh</div>
+        <h1>Kiểm soát doanh thu &amp; lợi nhuận trên một màn hình.</h1>
+        <p>Đồng bộ đơn hàng Shopee, TikTok Shop, Website và cửa hàng trực tiếp. Theo dõi P&amp;L, tồn kho, RFM và trợ lý Gemini AI theo thời gian thực.</p>
+
+        <div class="showcase-preview">
+          <div class="preview-head">
+            <span>Hiệu suất bán hàng 30 ngày</span>
+            <span class="preview-pill">+18.4% MoM</span>
           </div>
-        </div>
-
-        <div class="form-group">
-          <label for="password">Mật khẩu</label>
-          <div class="input-container">
-            <input type="password" id="password" required placeholder="••••••••" autocomplete="current-password">
-            <i class="fa-solid fa-lock field-icon"></i>
-            <button type="button" class="btn-toggle-pw" onclick="togglePasswordVisibility('password')" title="Hiện/Ẩn mật khẩu">
-              <i class="fa-solid fa-eye"></i>
-            </button>
+          <div class="preview-metrics">
+            <div class="preview-metric">
+              <span>Doanh thu thuần</span>
+              <strong>191.8M đ</strong>
+            </div>
+            <div class="preview-metric">
+              <span>Biên lợi nhuận</span>
+              <strong>34.2%</strong>
+            </div>
+            <div class="preview-metric">
+              <span>Dự báo 14 ngày</span>
+              <strong>94.5M đ</strong>
+            </div>
           </div>
+          <svg class="preview-spark" viewBox="0 0 360 54" fill="none" xmlns="http://www.w3.org/2000/svg">
+            <path d="M2 44 C42 40, 62 32, 95 34 C128 36, 152 18, 188 22 C222 25, 245 12, 278 14 C308 16, 330 6, 358 4" stroke="#3b82f6" stroke-width="2.5" stroke-linecap="round"/>
+            <path d="M278 14 C308 12, 330 8, 358 4" stroke="#a855f7" stroke-width="2.5" stroke-dasharray="5 4" stroke-linecap="round"/>
+          </svg>
         </div>
-
-        <div class="form-options">
-          <label class="remember-me">
-            <input type="checkbox" checked>
-            <span>Ghi nhớ đăng nhập</span>
-          </label>
-          <a href="forgot-password.html" class="link-highlight">Quên mật khẩu?</a>
-        </div>
-
-        <button type="submit" class="btn btn-primary btn-auth-submit">
-          Đăng Nhập <i class="fa-solid fa-arrow-right"></i>
-        </button>
-      </form>
-
-      <div class="auth-footer">
-        Chưa có tài khoản quản lý? 
-        <a href="register.html" class="link-highlight">Đăng ký ngay</a>
       </div>
-    </div>
+
+      <div class="showcase-foot">
+        <span class="showcase-tag">Shopee • TikTok • POS • Web</span>
+        <span class="showcase-tag">Báo cáo P&amp;L &amp; EBITDA</span>
+        <span class="showcase-tag">Gemini AI Copilot</span>
+      </div>
+    </section>
+
+    <main class="auth-form-pane">
+      <div class="auth-form-box">
+        <div class="mobile-brand-bar">
+          <div class="showcase-mark" style="width:32px;height:32px;font-size:14px;">
+            <i class="fa-solid fa-chart-line"></i>
+          </div>
+          <span style="font-weight:700;font-size:14px;color:#0f172a;">REVENUE SYSTEM</span>
+        </div>
+
+        <div class="auth-header">
+          <h2>Đăng nhập</h2>
+          <p>Nhập thông tin tài khoản để truy cập hệ thống quản trị doanh thu.</p>
+        </div>
+
+        <form id="login-form">
+          <div class="form-group">
+            <label for="email">Địa chỉ Email</label>
+            <div class="input-container">
+              <input type="email" id="email" required placeholder="name@company.com" autocomplete="username">
+              <i class="fa-solid fa-envelope field-icon"></i>
+            </div>
+          </div>
+
+          <div class="form-group">
+            <label for="password">Mật khẩu</label>
+            <div class="input-container">
+              <input type="password" id="password" required placeholder="••••••••" autocomplete="current-password">
+              <i class="fa-solid fa-lock field-icon"></i>
+              <button type="button" class="btn-toggle-pw" onclick="togglePasswordVisibility('password')" title="Hiện/Ẩn mật khẩu">
+                <i class="fa-solid fa-eye"></i>
+              </button>
+            </div>
+          </div>
+
+          <div class="form-options">
+            <label class="remember-me">
+              <input type="checkbox" checked>
+              <span>Ghi nhớ đăng nhập</span>
+            </label>
+            <a href="forgot-password.html" class="link-highlight">Quên mật khẩu?</a>
+          </div>
+
+          <button type="submit" class="btn btn-primary btn-auth-submit">
+            Đăng Nhập <i class="fa-solid fa-arrow-right"></i>
+          </button>
+        </form>
+
+        <div class="auth-footer">
+          Chưa có tài khoản?
+          <a href="register.html" class="link-highlight">Đăng ký ngay</a>
+        </div>
+      </div>
+    </main>
   </div>
 
   <div id="toast-container"></div>
 
-  <script src="/frontend/assets/js/api.js?v=20261130_01"></script>
-  <script src="auth.js?v=20261130_01"></script>
+  <script src="/frontend/assets/js/api.js?v=20261130_02"></script>
+  <script src="auth.js?v=20261130_02"></script>
 </body>
 </html>
