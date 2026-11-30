@@ -97,8 +97,8 @@ def seed_database():
         ("SKU-016", "Bình nước thể thao giữ nhiệt 1000ml", 5, 65000, 179000, 210),
     ]
     cursor.executemany(
-        """INSERT INTO products (sku, name, category_id, cost_price, selling_price, stock_quantity)
-           VALUES (?, ?, ?, ?, ?, ?)""",
+        """INSERT INTO products (sku, name, category_id, cost_price, selling_price, stock_quantity, user_id)
+           VALUES (?, ?, ?, ?, ?, ?, 1)""",
         products
     )
     print(f"✅ Đã nạp {len(products)} sản phẩm với giá vốn, giá bán và tồn kho chuẩn.")

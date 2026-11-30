@@ -154,6 +154,91 @@ class ImportService:
         df = df.dropna(how="all")
         return df
 
+    @staticmethod
+    def _parse_number_cell(row_dict: Mapping[Any, Any], col_map: Dict[str, str], key: str) -> tuple[bool, Optional[float]]:
+        """Trả về (has_value, parsed_float); nếu ô có chữ không hợp lệ thì (True, None)."""
+        raw = _get_cell(row_dict, col_map, key)
+        if raw is None or (isinstance(raw, str) and not raw.strip()):
+            return False, None
+        try:
+            return True, float(raw)
+        except Exception:
+            return True, None
+
+    @classmethod
+    def _validate_orders_df(cls, df: pd.DataFrame, col_map: Dict[str, str]) -> None:
+        if ("product_name" not in col_map and "sku" not in col_map) or ("unit_price" not in col_map and "total_price" not in col_map):
+            raise ValueError(
+                "File đơn hàng không đúng định dạng! Bắt buộc phải có cột Tên sản phẩm (hoặc Mã SKU) "
+                "và cột Đơn giá (hoặc Thành tiền). Vui lòng tải File Mẫu để đối chiếu."
+            )
+
+        errors: List[str] = []
+        for idx, (_, row) in enumerate(df.iterrows(), start=2):
+            row_dict = row.to_dict()
+            has_prod = bool(_cell_str(row_dict, col_map, "product_name", "") or _cell_str(row_dict, col_map, "sku", ""))
+            if not has_prod:
+                errors.append(f"Dòng {idx}: thiếu tên sản phẩm/SKU")
+
+            has_unit, unit_val = cls._parse_number_cell(row_dict, col_map, "unit_price")
+            has_tot, tot_val = cls._parse_number_cell(row_dict, col_map, "total_price")
+            if has_unit:
+                if unit_val is None or unit_val <= 0:
+                    errors.append(f"Dòng {idx}: đơn giá phải là số > 0")
+            elif has_tot:
+                if tot_val is None or tot_val <= 0:
+                    errors.append(f"Dòng {idx}: thành tiền phải là số > 0")
+            else:
+                errors.append(f"Dòng {idx}: thiếu đơn giá hoặc thành tiền")
+
+            has_qty, qty_val = cls._parse_number_cell(row_dict, col_map, "quantity")
+            if has_qty and (qty_val is None or qty_val < 1):
+                errors.append(f"Dòng {idx}: số lượng phải là số >= 1")
+
+            has_disc, disc_val = cls._parse_number_cell(row_dict, col_map, "discount")
+            if has_disc and (disc_val is None or disc_val < 0):
+                errors.append(f"Dòng {idx}: giảm giá không hợp lệ")
+
+            if len(errors) >= 5:
+                break
+
+        if errors:
+            raise ValueError(f"File đơn hàng không hợp lệ (đã hủy import): {'; '.join(errors)}")
+
+    @classmethod
+    def _validate_products_df(cls, df: pd.DataFrame, col_map: Dict[str, str]) -> None:
+        if ("sku" not in col_map and "name" not in col_map) or ("selling_price" not in col_map and "cost_price" not in col_map):
+            raise ValueError(
+                "File sản phẩm không đúng định dạng! Bắt buộc phải có cột Mã SKU (hoặc Tên sản phẩm) "
+                "và cột Giá bán (hoặc Giá vốn). Vui lòng tải File Mẫu để đối chiếu."
+            )
+
+        errors: List[str] = []
+        for idx, (_, row) in enumerate(df.iterrows(), start=2):
+            row_dict = row.to_dict()
+            has_ident = bool(_cell_str(row_dict, col_map, "sku", "") or _cell_str(row_dict, col_map, "name", ""))
+            if not has_ident:
+                errors.append(f"Dòng {idx}: thiếu Mã SKU/Tên sản phẩm")
+
+            has_sell, sell_val = cls._parse_number_cell(row_dict, col_map, "selling_price")
+            has_cost, cost_val = cls._parse_number_cell(row_dict, col_map, "cost_price")
+            if has_sell and (sell_val is None or sell_val <= 0):
+                errors.append(f"Dòng {idx}: giá bán phải là số > 0")
+            if has_cost and (cost_val is None or cost_val < 0):
+                errors.append(f"Dòng {idx}: giá vốn phải là số >= 0")
+            if not ((has_sell and sell_val is not None and sell_val > 0) or (has_cost and cost_val is not None and cost_val > 0)):
+                errors.append(f"Dòng {idx}: cần ít nhất giá bán hoặc giá vốn > 0")
+
+            has_stock, stock_val = cls._parse_number_cell(row_dict, col_map, "stock_quantity")
+            if has_stock and (stock_val is None or stock_val < 0):
+                errors.append(f"Dòng {idx}: tồn kho phải là số >= 0")
+
+            if len(errors) >= 5:
+                break
+
+        if errors:
+            raise ValueError(f"File sản phẩm không hợp lệ (đã hủy import): {'; '.join(errors)}")
+
     @classmethod
     def import_orders_from_file(cls, file_bytes: bytes, filename: str, user_id: Optional[int]) -> dict:
         """
@@ -198,14 +283,13 @@ class ImportService:
             elif norm in ["trang_thai", "status", "tinh_trang", "trang_thai_don_hang"]:
                 col_map["status"] = col
 
-        # Tự động phát hiện các cột bị thiếu trong file Excel và xây dựng danh sách cảnh báo
+        # Kiểm tra cấu trúc cột bắt buộc & dữ liệu từng dòng trước khi mở kết nối DB
+        cls._validate_orders_df(df, col_map)
+
+        # Tự động phát hiện các cột tùy chọn bị thiếu để cảnh báo nhẹ
         warnings = []
         if "order_code" not in col_map:
             warnings.append("Thiếu cột 'Mã đơn': Hệ thống đã tự động tạo mã đơn (IMP-...)")
-        if "product_name" not in col_map and "sku" not in col_map:
-            warnings.append("Thiếu cột 'Sản phẩm/SKU': Hệ thống tự động gán 'Sản phẩm bán lẻ'")
-        if "unit_price" not in col_map and "total_price" not in col_map:
-            warnings.append("Thiếu cột 'Đơn giá/Thành tiền': Hệ thống tự động áp dụng giá mẫu 250.000 đ")
         if "customer_name" not in col_map:
             warnings.append("Thiếu cột 'Khách hàng': Hệ thống tự động gán 'Khách vãng lai'")
         if "channel" not in col_map:
@@ -513,23 +597,24 @@ class ImportService:
                 col_map["name"] = col
             elif norm in ["danh_muc", "category", "loai_sp", "nhom_hang", "category_name"]:
                 col_map["category"] = col
-            elif norm in ["gia_von", "gia_nhap", "cost_price", "cogs", "gia_goc"]:
+            elif norm in ["gia_von", "gia_von_cogs", "gia_nhap", "cost_price", "cogs", "gia_goc"]:
                 col_map["cost_price"] = col
-            elif norm in ["gia_ban", "gia_niem_yet", "selling_price", "price", "don_gia", "gia"]:
+            elif norm in ["gia_ban", "gia_ban_niem_yet", "gia_niem_yet", "selling_price", "price", "don_gia", "gia"]:
                 col_map["selling_price"] = col
             elif norm in ["so_luong_ton_kho", "ton_kho", "stock_quantity", "so_luong", "stock", "sl_ton"]:
                 col_map["stock_quantity"] = col
 
-        # Tự động phát hiện thiếu cột trong file sản phẩm
+        # Kiểm tra cấu trúc cột bắt buộc & dữ liệu từng dòng trước khi mở kết nối DB
+        cls._validate_products_df(df, col_map)
+
+        # Tự động phát hiện thiếu cột tùy chọn trong file sản phẩm
         warnings = []
         if "name" not in col_map:
             warnings.append("Thiếu cột Tên sản phẩm: Hệ thống tự động đặt tên theo mã SKU")
         if "cost_price" not in col_map and "selling_price" in col_map:
             warnings.append("Thiếu cột Giá vốn: Tự động tính giá vốn bằng 60% giá bán")
-        elif "cost_price" not in col_map:
-            warnings.append("Thiếu cột Giá vốn: Tự động gán 150.000 đ")
-        if "selling_price" not in col_map:
-            warnings.append("Thiếu cột Giá bán: Tự động tính giá bán hoặc gán 250.000 đ")
+        if "selling_price" not in col_map and "cost_price" in col_map:
+            warnings.append("Thiếu cột Giá bán: Tự động tính giá bán bằng 150% giá vốn")
         if "stock_quantity" not in col_map:
             warnings.append("Thiếu cột Tồn kho: Tự động gán 50 cái")
 

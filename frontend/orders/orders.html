@@ -125,7 +125,10 @@
           <h1>Quản Lý Đơn Hàng Đa Kênh</h1>
           <p>Dữ liệu giao dịch trực tiếp từ SQL Server (Shopee, TikTok Shop, Cửa hàng, Website)</p>
         </div>
-        <div class="nav-actions" style="display:flex; gap:10px;">
+        <div class="nav-actions" style="display:flex; gap:10px; flex-wrap:wrap;">
+          <button id="btn-bulk-delete-orders" type="button" class="btn btn-danger" onclick="handleBulkDeleteOrders()" style="display:none; padding:8px 16px; font-size:13px;">
+            <i class="fa-solid fa-trash-can"></i> Xóa Đã Chọn (<span id="bulk-delete-count">0</span>)
+          </button>
           <button class="btn btn-secondary" onclick="exportOrdersCsv()" style="padding:8px 16px; font-size:13px; background:#ffffff; color:#0f172a; border:1px solid #cbd5e1;">
             <i class="fa-solid fa-file-csv" style="color:#16a34a; margin-right:6px;"></i> Xuất CSV
           </button>
@@ -188,6 +191,9 @@
             <table class="custom-table">
               <thead>
                 <tr>
+                  <th style="width:38px; text-align:center;">
+                    <input type="checkbox" id="select-all-orders" onchange="toggleSelectAllOrders(this.checked)" title="Chọn tất cả" style="cursor:pointer;">
+                  </th>
                   <th>Mã Đơn Hàng</th>
                   <th>Sản Phẩm Đặt Mua</th>
                   <th>Khách Hàng</th>
@@ -377,8 +383,8 @@
 
   <div id="toast-container"></div>
 
-  <script src="/frontend/assets/js/api.js?v=20261128_01"></script>
-  <script src="/frontend/orders/import_helper.js?v=20261128_01"></script>
-  <script src="/frontend/orders/orders.js?v=20261128_01"></script>
+  <script src="/frontend/assets/js/api.js?v=20261130_02"></script>
+  <script src="/frontend/orders/import_helper.js?v=20261130_02"></script>
+  <script src="/frontend/orders/orders.js?v=20261130_02"></script>
 </body>
 </html>

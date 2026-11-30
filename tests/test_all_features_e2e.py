@@ -214,7 +214,8 @@ class TestDashboardAndRevenueModule:
     def test_order_detail_and_status_rollback(self):
         # Lấy tồn kho sản phẩm #1 trước khi đặt
         prods = self.admin.get("/api/products/").json()["data"]
-        prod1 = next(p for p in prods if p["id"] == 1)
+        prod1 = prods[0]
+        prod_id = prod1["id"]
         stock_before = prod1["stock_quantity"]
 
         res_create = self.admin.post("/api/revenue/orders", json={
@@ -222,7 +223,7 @@ class TestDashboardAndRevenueModule:
             "customerId": 1,
             "paymentMethod": "COD",
             "discountAmount": 5000,
-            "items": [{"productId": 1, "quantity": 2, "unitPrice": prod1["selling_price"]}]
+            "items": [{"productId": prod_id, "quantity": 2, "unitPrice": prod1["selling_price"]}]
         })
         assert res_create.status_code == 200
         order_id = res_create.json()["data"]["order_id"]
@@ -237,8 +238,39 @@ class TestDashboardAndRevenueModule:
         assert res_cancel.status_code == 200
 
         prods_after = self.admin.get("/api/products/").json()["data"]
-        prod1_after = next(p for p in prods_after if p["id"] == 1)
+        prod1_after = next(p for p in prods_after if p["id"] == prod_id)
         assert prod1_after["stock_quantity"] == stock_before
+
+    def test_bulk_delete_orders_and_permission_isolation(self):
+        prods = self.admin.get("/api/products/").json()["data"]
+        prod1 = prods[0]
+        prod_id = prod1["id"]
+        stock_before = prod1["stock_quantity"]
+
+        o1 = self.admin.post("/api/revenue/orders", json={
+            "channel": "Website", "customerId": 1, "paymentMethod": "COD",
+            "items": [{"productId": prod_id, "quantity": 1, "unitPrice": prod1["selling_price"]}]
+        }).json()["data"]["order_id"]
+        o2 = self.admin.post("/api/revenue/orders", json={
+            "channel": "Shopee", "customerId": 1, "paymentMethod": "COD",
+            "items": [{"productId": prod_id, "quantity": 2, "unitPrice": prod1["selling_price"]}]
+        }).json()["data"]["order_id"]
+
+        c_sales = get_auth_client("sales@dacn.vn")
+        res_forbidden = c_sales.post("/api/revenue/orders/bulk-delete", json={"orderIds": [o1, o2]})
+        assert res_forbidden.status_code == 403
+
+        c_mgr = get_auth_client("manager@dacn.vn")
+        res_mgr_forbidden = c_mgr.post("/api/revenue/orders/bulk-delete", json={"orderIds": [o1, o2]})
+        assert res_mgr_forbidden.status_code == 403
+
+        res_del = self.admin.post("/api/revenue/orders/bulk-delete", json={"orderIds": [o1, o2]})
+        assert res_del.status_code == 200
+        assert res_del.json()["deleted_count"] == 2
+        assert self.admin.get(f"/api/revenue/orders/{o1}").status_code == 404
+
+        prods_after = self.admin.get("/api/products/").json()["data"]
+        assert next(p for p in prods_after if p["id"] == prod_id)["stock_quantity"] == stock_before
 
     def test_customer_crud(self):
         import random
@@ -278,6 +310,26 @@ class TestProductsModule:
         res = self.admin.get("/api/products/")
         assert res.status_code == 200
         assert len(res.json()["data"]) > 0
+
+    def test_products_isolated_per_user(self):
+        import random
+        sku = f"SKU-ISO-{random.randint(10000, 99999)}"
+        created = self.admin.post("/api/products/", json={
+            "sku": sku, "name": "SP Riêng Admin", "categoryId": 1,
+            "costPrice": 40000, "sellingPrice": 90000, "stockQuantity": 15
+        }).json()
+        prod_id = created["id"]
+
+        c_mgr = get_auth_client("manager@dacn.vn")
+        mgr_ids = {p["id"] for p in c_mgr.get("/api/products/").json()["data"]}
+        assert prod_id not in mgr_ids
+
+        res_upd = c_mgr.put(f"/api/products/{prod_id}", json={
+            "name": "Sửa trộm", "categoryId": 1, "costPrice": 10000, "sellingPrice": 50000, "stockQuantity": 1
+        })
+        assert res_upd.status_code == 403
+        assert c_mgr.delete(f"/api/products/{prod_id}").status_code == 403
+        assert self.admin.delete(f"/api/products/{prod_id}").status_code == 200
 
     def test_get_categories(self):
         res = self.admin.get("/api/products/categories")
@@ -488,3 +540,15 @@ class TestImportModule:
         res = self.admin.post("/api/import/products", files=files)
         assert res.status_code == 200
         assert res.json()["success"] is True
+
+    def test_reject_junk_orders_and_products_csv(self):
+        junk_csv = "cot_a,cot_b\nlinh tinh,123\n".encode("utf-8")
+        res_ord = self.admin.post("/api/import/orders", files={"file": ("junk.csv", junk_csv, "text/csv")})
+        assert res_ord.status_code == 400
+
+        bad_row_csv = "Tên sản phẩm,Đơn giá,Số lượng\nÁo thun,khong_phai_so,0\n".encode("utf-8")
+        res_bad = self.admin.post("/api/import/orders", files={"file": ("bad_row.csv", bad_row_csv, "text/csv")})
+        assert res_bad.status_code == 400
+
+        res_prod = self.admin.post("/api/import/products", files={"file": ("junk_prod.csv", junk_csv, "text/csv")})
+        assert res_prod.status_code == 400

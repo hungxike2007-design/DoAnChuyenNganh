@@ -54,7 +54,7 @@ document.addEventListener('DOMContentLoaded', () => {
       e.preventDefault();
       const fullName = document.getElementById('fullName').value.trim();
       const email = document.getElementById('email').value.trim();
-      const role = document.getElementById('role').value;
+      const role = document.getElementById('role')?.value || 'user';
       const password = document.getElementById('password').value;
       const confirmPassword = document.getElementById('confirmPassword').value;
       const submitBtn = registerForm.querySelector('button[type="submit"]');
@@ -173,28 +173,6 @@ document.addEventListener('DOMContentLoaded', () => {
     });
   }
 });
-
-// Nút điền nhanh tài khoản mẫu để chấm đồ án
-function fillDemoAccount(role) {
-  const emailInput = document.getElementById('email');
-  const passwordInput = document.getElementById('password');
-  if (!emailInput || !passwordInput) return;
-
-  if (role === 'admin') {
-    emailInput.value = 'admin@dacn.vn';
-    showToast('Tài khoản ADMIN: Toàn quyền Thống kê Doanh thu & Quản trị người dùng', 'info');
-  } else if (role === 'manager') {
-    emailInput.value = 'manager@dacn.vn';
-    showToast('Tài khoản MANAGER: Thống kê Doanh thu, RFM & AI Strategy (Không quản trị user)', 'info');
-  } else if (role === 'sales') {
-    emailInput.value = 'sales@dacn.vn';
-    showToast('Tài khoản SALES: Bán hàng, tạo đơn hàng đa kênh & tra cứu sản phẩm', 'info');
-  } else {
-    emailInput.value = 'user@dacn.vn';
-    showToast('Tài khoản USER: Người dùng / Khách hàng xem đơn hàng cá nhân & tra cứu', 'info');
-  }
-  passwordInput.value = '123456';
-}
 
 // Hàm toggle hiển thị mật khẩu
 function togglePasswordVisibility(fieldId) {

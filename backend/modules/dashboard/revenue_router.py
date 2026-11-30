@@ -265,6 +265,10 @@ class UpdateOrderStatusRequest(BaseModel):
     status: str
 
 
+class BulkDeleteOrdersRequest(BaseModel):
+    orderIds: List[int]
+
+
 class CustomerUpsertRequest(BaseModel):
     name: str
     email: str
@@ -464,6 +468,33 @@ def get_order_detail(order_id: int, user: dict = Depends(get_current_user)):
         conn.close()
 
 
+def _rollback_order_effects(cursor, order_id: int, order: Dict[str, Any], old_status: str, new_status: str) -> None:
+    """Hoàn tồn kho khi hủy/xóa đơn và đồng bộ chi tiêu khách hàng."""
+    cancel_states = {"cancelled", "refunded"}
+    if old_status not in cancel_states and new_status in cancel_states:
+        cursor.execute("SELECT product_id, quantity FROM order_items WHERE order_id = ?", (order_id,))
+        for it_norm in _normalize_rows(cursor.fetchall()):
+            cursor.execute("UPDATE products SET stock_quantity = stock_quantity + ? WHERE id = ?", (it_norm["quantity"], it_norm["product_id"]))
+
+    cust_id = order.get("customer_id")
+    net_amt = float(order.get("net_amount") or 0.0)
+    if cust_id and _table_has_columns(cursor, "customers", ["total_spent", "orders_count"]):
+        if old_status == "completed" and new_status != "completed":
+            cursor.execute("""
+                UPDATE customers
+                SET total_spent = CASE WHEN total_spent >= ? THEN total_spent - ? ELSE 0 END,
+                    orders_count = CASE WHEN orders_count > 0 THEN orders_count - 1 ELSE 0 END
+                WHERE id = ?
+            """, (net_amt, net_amt, cust_id))
+        elif old_status != "completed" and new_status == "completed":
+            cursor.execute("""
+                UPDATE customers
+                SET total_spent = COALESCE(total_spent, 0) + ?,
+                    orders_count = COALESCE(orders_count, 0) + 1
+                WHERE id = ?
+            """, (net_amt, cust_id))
+
+
 @router.patch("/orders/{order_id}/status")
 def update_order_status(order_id: int, req: UpdateOrderStatusRequest, request: Request, user: dict = Depends(get_current_user)):
     """Cập nhật trạng thái đơn hàng; tự động hoàn tồn kho và đồng bộ chi tiêu khách hàng khi hủy/hoàn."""
@@ -490,40 +521,68 @@ def update_order_status(order_id: int, req: UpdateOrderStatusRequest, request: R
             return {"success": True, "message": "Trạng thái đơn hàng giữ nguyên.", "data": {"id": order_id, "status": new_status}}
 
         cursor.execute("UPDATE orders SET status = ? WHERE id = ?", (new_status, order_id))
-
-        cancel_states = {"cancelled", "refunded"}
-        if old_status not in cancel_states and new_status in cancel_states:
-            cursor.execute("SELECT product_id, quantity FROM order_items WHERE order_id = ?", (order_id,))
-            for it_norm in _normalize_rows(cursor.fetchall()):
-                cursor.execute("UPDATE products SET stock_quantity = stock_quantity + ? WHERE id = ?", (it_norm["quantity"], it_norm["product_id"]))
-
-        cust_id = order.get("customer_id")
-        net_amt = float(order.get("net_amount") or 0.0)
-        if cust_id and _table_has_columns(cursor, "customers", ["total_spent", "orders_count"]):
-            if old_status == "completed" and new_status != "completed":
-                cursor.execute("""
-                    UPDATE customers
-                    SET total_spent = CASE WHEN total_spent >= ? THEN total_spent - ? ELSE 0 END,
-                        orders_count = CASE WHEN orders_count > 0 THEN orders_count - 1 ELSE 0 END
-                    WHERE id = ?
-                """, (net_amt, net_amt, cust_id))
-            elif old_status != "completed" and new_status == "completed":
-                cursor.execute("""
-                    UPDATE customers
-                    SET total_spent = COALESCE(total_spent, 0) + ?,
-                        orders_count = COALESCE(orders_count, 0) + 1
-                    WHERE id = ?
-                """, (net_amt, cust_id))
+        _rollback_order_effects(cursor, order_id, order, old_status, new_status)
 
         conn.commit()
         from backend.modules.audit.audit_service import AuditService
         AuditService.record_audit(
-            "UPDATE_ORDER_STATUS", "orders", str(order_id), uid, user.get("email", ""), role,
+            "UPDATE_ORDER_STATUS", "orders", str(order_id), uid, str(user.get("email") or ""), role,
             {"status": old_status}, {"status": new_status},
             request.client.host if request and request.client else "",
             request.headers.get("user-agent", "") if request else ""
         )
         return {"success": True, "message": f"Đã cập nhật trạng thái đơn {order['order_code']} sang '{new_status}'.", "data": {"id": order_id, "status": new_status}}
+    finally:
+        conn.close()
+
+
+@router.post("/orders/bulk-delete")
+def bulk_delete_orders(req: BulkDeleteOrdersRequest, request: Request, user: dict = Depends(get_current_user)):
+    """Xóa nhiều đơn hàng cùng lúc (kiểm tra quyền sở hữu, hoàn tồn kho & đồng bộ chi tiêu khách)."""
+    unique_ids = list(dict.fromkeys(int(oid) for oid in req.orderIds if int(oid) > 0))
+    if not unique_ids:
+        raise HTTPException(status_code=400, detail="Vui lòng chọn ít nhất 1 đơn hàng để xóa.")
+    if len(unique_ids) > 200:
+        raise HTTPException(status_code=400, detail="Chỉ cho phép xóa tối đa 200 đơn hàng trong một lần.")
+
+    conn = get_db_connection()
+    cursor = conn.cursor()
+    try:
+        placeholders = ", ".join("?" for _ in unique_ids)
+        cursor.execute(
+            f"SELECT id, order_code, status, user_id, customer_id, net_amount FROM orders WHERE id IN ({placeholders})",
+            tuple(unique_ids),
+        )
+        orders = _normalize_rows(cursor.fetchall())
+        if len(orders) != len(unique_ids):
+            raise HTTPException(status_code=404, detail="Một hoặc nhiều đơn hàng đã chọn không còn tồn tại.")
+
+        role = (user.get("role") or "user").lower()
+        uid = int(user.get("sub", 0))
+        if any(o.get("user_id") != uid for o in orders):
+            raise HTTPException(status_code=403, detail="Bạn chỉ có quyền xóa đơn hàng của chính mình.")
+
+        for o in orders:
+            oid = int(o["id"])
+            old_status = (o.get("status") or "").lower()
+            _rollback_order_effects(cursor, oid, o, old_status, "cancelled")
+            cursor.execute("DELETE FROM order_items WHERE order_id = ?", (oid,))
+            cursor.execute("DELETE FROM orders WHERE id = ?", (oid,))
+
+        conn.commit()
+        from backend.modules.audit.audit_service import AuditService
+        AuditService.record_audit(
+            "BULK_DELETE_ORDERS", "orders", ",".join(str(i) for i in unique_ids), uid,
+            str(user.get("email") or ""), role,
+            {"order_codes": [o.get("order_code") for o in orders]}, {"deleted_count": len(orders)},
+            request.client.host if request and request.client else "",
+            request.headers.get("user-agent", "") if request else ""
+        )
+        return {
+            "success": True,
+            "deleted_count": len(orders),
+            "message": f"Đã xóa thành công {len(orders)} đơn hàng và cập nhật lại tồn kho!",
+        }
     finally:
         conn.close()
 

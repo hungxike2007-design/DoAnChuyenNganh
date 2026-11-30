@@ -57,9 +57,12 @@ def get_products(
     conn = get_db_connection()
     cursor = conn.cursor()
 
-    active_filter = "" if include_inactive else "WHERE COALESCE(p.is_active, 1) = 1"
+    where_clauses = ["p.user_id = ?"]
+    if not include_inactive:
+        where_clauses.append("COALESCE(p.is_active, 1) = 1")
+    where_sql = "WHERE " + " AND ".join(where_clauses)
 
-    # Liên kết bảng user_product_prices để lấy giá riêng của tài khoản đang đăng nhập
+    # Chỉ trả về sản phẩm thuộc kho của chính tài khoản đang đăng nhập
     if user_id is not None:
         cursor.execute(f"""
             SELECT p.*, c.name as category_name,
@@ -69,9 +72,9 @@ def get_products(
             FROM products p
             LEFT JOIN categories c ON p.category_id = c.id
             LEFT JOIN user_product_prices upp ON p.id = upp.product_id AND upp.user_id = ?
-            {active_filter}
+            {where_sql}
             ORDER BY p.id DESC
-        """, (user_id,))
+        """, (user_id, user_id))
         products = [dict(r) for r in cursor.fetchall()]
         for p in products:
             p["base_price"] = float(p.get("selling_price", 0) or 0)
@@ -79,18 +82,7 @@ def get_products(
             p["has_custom_price"] = bool(p.get("has_custom_price", 0))
             p["custom_price"] = float(p["custom_price"]) if p.get("custom_price") is not None else None
     else:
-        cursor.execute(f"""
-            SELECT p.*, c.name as category_name
-            FROM products p
-            LEFT JOIN categories c ON p.category_id = c.id
-            {active_filter}
-            ORDER BY p.id DESC
-        """)
-        products = [dict(r) for r in cursor.fetchall()]
-        for p in products:
-            p["base_price"] = float(p.get("selling_price", 0) or 0)
-            p["has_custom_price"] = False
-            p["custom_price"] = None
+        products = []
 
     conn.close()
 
@@ -145,8 +137,8 @@ def update_product(product_id: int, req: UpdateProductRequest, request: Request,
 
         role = (user.get("role") or "user").lower()
         uid = int(user.get("sub", 0))
-        if role not in ("admin", "manager") and prod_dict.get("user_id") != uid:
-            raise HTTPException(status_code=403, detail="Bạn không có quyền sửa sản phẩm của tài khoản khác.")
+        if prod_dict.get("user_id") != uid:
+            raise HTTPException(status_code=403, detail="Bạn chỉ có quyền sửa sản phẩm trong kho của chính mình.")
 
         new_cost = float(req.costPrice) if (req.costPrice is not None and role in ("admin", "manager")) else float(prod_dict.get("cost_price") or 0)
         new_cat = req.categoryId if req.categoryId is not None else prod_dict.get("category_id")
@@ -185,8 +177,8 @@ def delete_product(product_id: int, request: Request, user: dict = Depends(get_c
 
         role = (user.get("role") or "user").lower()
         uid = int(user.get("sub", 0))
-        if role not in ("admin", "manager") and prod_dict.get("user_id") != uid:
-            raise HTTPException(status_code=403, detail="Bạn không có quyền xóa sản phẩm của tài khoản khác.")
+        if prod_dict.get("user_id") != uid:
+            raise HTTPException(status_code=403, detail="Bạn chỉ có quyền xóa sản phẩm trong kho của chính mình.")
 
         cursor.execute("SELECT COUNT(id) as cnt FROM order_items WHERE product_id = ?", (product_id,))
         ref_row = cursor.fetchone()

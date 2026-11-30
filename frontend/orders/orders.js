@@ -5,6 +5,7 @@
  */
 
 let currentOrdersList = [];
+let selectedOrderIds = new Set();
 
 document.addEventListener('DOMContentLoaded', async () => {
   // Remove the panel if an older cached orders page still contains it.
@@ -73,10 +74,12 @@ async function loadOrders() {
   const countBadge = document.getElementById('orders-count-badge');
 
   if (tbody) {
-    tbody.innerHTML = '<tr><td colspan="9" style="text-align:center; padding:24px; color:var(--text-muted);"><i class="fa-solid fa-spinner fa-spin"></i> Đang tải dữ liệu đơn hàng từ SQL Server...</td></tr>';
+    tbody.innerHTML = '<tr><td colspan="10" style="text-align:center; padding:24px; color:var(--text-muted);"><i class="fa-solid fa-spinner fa-spin"></i> Đang tải dữ liệu đơn hàng từ SQL Server...</td></tr>';
   }
 
   try {
+    selectedOrderIds.clear();
+    updateBulkDeleteToolbar();
     const res = await apiRequest(`/api/revenue/orders?limit=100&channel=${encodeURIComponent(channel)}&status=${encodeURIComponent(status)}`);
     if (res.success && res.data) {
       currentOrdersList = res.data;
@@ -93,7 +96,7 @@ function renderOrdersTable(orders) {
   if (!tbody) return;
 
   if (orders.length === 0) {
-    tbody.innerHTML = '<tr><td colspan="9" style="text-align:center; padding:30px; color:var(--text-muted);">Không tìm thấy đơn hàng nào phù hợp với bộ lọc.</td></tr>';
+    tbody.innerHTML = '<tr><td colspan="10" style="text-align:center; padding:30px; color:var(--text-muted);">Không tìm thấy đơn hàng nào phù hợp với bộ lọc.</td></tr>';
     return;
   }
 
@@ -117,8 +120,12 @@ function renderOrdersTable(orders) {
     const ch = channelMap[o.channel] || { color: '#2563eb', icon: 'fa-cart-shopping' };
     const prodDesc = o.product_summary || 'Sản phẩm đặt hàng';
 
+    const oid = Number(o.id);
     return `
       <tr>
+        <td style="text-align:center;">
+          <input type="checkbox" class="order-row-checkbox" value="${oid}" ${selectedOrderIds.has(oid) ? 'checked' : ''} onchange="toggleOrderSelection(${oid}, this.checked)" style="cursor:pointer;">
+        </td>
         <td style="font-weight:700; color:var(--accent-primary); font-family:monospace; font-size:13.5px; white-space:nowrap;">
           ${escapeHtml(o.order_code)}
         </td>
@@ -166,6 +173,65 @@ function renderOrdersTable(orders) {
       </tr>
     `;
   }).join('');
+}
+
+function toggleOrderSelection(orderId, checked) {
+  if (checked) selectedOrderIds.add(Number(orderId));
+  else selectedOrderIds.delete(Number(orderId));
+  updateBulkDeleteToolbar();
+}
+
+function toggleSelectAllOrders(checked) {
+  selectedOrderIds.clear();
+  if (checked) {
+    currentOrdersList.forEach(o => selectedOrderIds.add(Number(o.id)));
+  }
+  document.querySelectorAll('.order-row-checkbox').forEach(cb => {
+    cb.checked = checked;
+  });
+  updateBulkDeleteToolbar();
+}
+
+function updateBulkDeleteToolbar() {
+  const btn = document.getElementById('btn-bulk-delete-orders');
+  const countEl = document.getElementById('bulk-delete-count');
+  const selectAllEl = document.getElementById('select-all-orders');
+  const count = selectedOrderIds.size;
+  if (countEl) countEl.textContent = String(count);
+  if (btn) btn.style.display = count > 0 ? 'inline-flex' : 'none';
+  if (selectAllEl) {
+    const total = currentOrdersList.length;
+    selectAllEl.checked = total > 0 && count === total;
+    selectAllEl.indeterminate = count > 0 && count < total;
+  }
+}
+
+async function handleBulkDeleteOrders() {
+  const ids = Array.from(selectedOrderIds);
+  if (ids.length === 0) {
+    showToast('Vui lòng chọn ít nhất 1 đơn hàng để xóa!', 'warning');
+    return;
+  }
+  const ok = await showConfirmModal({
+    title: 'Xác Nhận Xóa Nhiều Đơn Hàng',
+    message: `Bạn có chắc muốn xóa vĩnh viễn ${ids.length} đơn hàng đã chọn? Tồn kho sản phẩm (nếu đơn chưa hủy/hoàn) sẽ được hoàn lại tự động.`,
+    confirmText: `Xóa ${ids.length} Đơn`,
+    type: 'danger'
+  });
+  if (!ok) return;
+
+  try {
+    const res = await apiRequest('/api/revenue/orders/bulk-delete', {
+      method: 'POST',
+      body: JSON.stringify({ orderIds: ids })
+    });
+    if (res.success) {
+      showToast(res.message || `Đã xóa ${ids.length} đơn hàng!`, 'success');
+      await loadOrders();
+    }
+  } catch (err) {
+    showToast('Không thể xóa đơn hàng: ' + err.message, 'error');
+  }
 }
 
 async function openOrderDetail(orderId) {
