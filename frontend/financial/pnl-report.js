@@ -117,7 +117,7 @@ function renderPnlSummary(summary) {
   }
   renderTrendPill('pill-total-opex-mom', summary.total_opex_mom, true); // Chi phí tăng là cảnh báo
 
-  // 4. Lợi nhuận ròng (EBITDA)
+  // 4. EBITDA ước tính (không phải lợi nhuận ròng sau thuế)
   const ebitdaEl = document.getElementById('card-ebitda');
   const ebitdaIconBox = document.getElementById('icon-ebitda-box');
   const netMarginEl = document.getElementById('badge-net-margin');
@@ -140,7 +140,7 @@ function renderPnlSummary(summary) {
   }
 
   if (netMarginEl) {
-    netMarginEl.textContent = `Biên ròng: ${summary.net_margin}%`;
+    netMarginEl.textContent = `Biên EBITDA: ${summary.ebitda_margin ?? summary.net_margin}%`;
     netMarginEl.style.background = summary.ebitda >= 0 ? '#dcfce7' : '#fee2e2';
     netMarginEl.style.color = summary.ebitda >= 0 ? '#166534' : '#991b1b';
   }

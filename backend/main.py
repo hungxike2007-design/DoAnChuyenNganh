@@ -20,7 +20,7 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
-from fastapi.responses import RedirectResponse
+from fastapi.responses import JSONResponse, RedirectResponse
 from dotenv import load_dotenv
 
 # Thiết lập UTF-8 cho Windows console
@@ -116,10 +116,10 @@ LEGACY_STATIC_REDIRECTS = {
     "products.html": "products/products.html",
     "customer-rfm.html": "customers/customer-rfm.html",
     "pnl-report.html": "financial/pnl-report.html",
-    "revenue-planner.html": "ai/revenue-planner.html",
-    "ai-strategy.html": "ai/ai-strategy.html",
-    "ai-copilot.html": "ai/ai-copilot.html",
-    "marketing-studio.html": "ai/marketing-studio.html",
+    "revenue-planner.html": "ai/index.html#planner",
+    "ai-strategy.html": "ai/index.html#strategy",
+    "ai-copilot.html": "ai/index.html#copilot",
+    "marketing-studio.html": "ai/index.html#marketing",
     "users.html": "users/users.html",
     "css/main.css": "assets/css/main.css",
     "css/auth.css": "auth/auth.css",
@@ -168,12 +168,22 @@ def root():
 @app.get("/api/health")
 def health_check():
     """Kiểm tra tình trạng hoạt động của toàn bộ dịch vụ backend."""
-    return {
-        "status": "healthy",
-        "database": "MSSQL (RevenueSystemDB)",
-        "architecture": "modular (frontend/ & backend/)",
-        "version": "2.0.0"
-    }
+    from backend.config.db import DB_TYPE, DB_DATABASE
+
+    if DB_TYPE == "mssql":
+        database = f"MSSQL ({DB_DATABASE})"
+    else:
+        database = f"SQLite ({os.getenv('DATABASE_PATH', 'data/revenue_system.sqlite')})"
+    database_ok = test_connection()
+    return JSONResponse(
+        status_code=200 if database_ok else 503,
+        content={
+            "status": "healthy" if database_ok else "degraded",
+            "database": database,
+            "architecture": "modular (frontend/ & backend/)",
+            "version": "2.0.0"
+        }
+    )
 
 
 def free_port(port: int):

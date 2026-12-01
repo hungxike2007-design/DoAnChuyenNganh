@@ -58,6 +58,31 @@ def decode_access_token(token: str) -> dict:
 
 class AuthService:
     @staticmethod
+    def is_user_active(user_id: int) -> bool:
+        """Return account status; treat legacy schemas without is_active as active until migrated."""
+        conn = get_db_connection()
+        try:
+            cursor = conn.cursor()
+            from backend.config.db import DB_TYPE
+            if DB_TYPE == "mssql":
+                cursor.execute("SELECT CASE WHEN COL_LENGTH('dbo.users', 'is_active') IS NULL THEN 0 ELSE 1 END AS has_is_active")
+                has_active_column = bool((cursor.fetchone() or {}).get("has_is_active", 0))
+            else:
+                cursor.execute("PRAGMA table_info(users)")
+                columns = {row.get("name") if isinstance(row, dict) else row[1] for row in cursor.fetchall()}
+                has_active_column = "is_active" in columns
+
+            if not has_active_column:
+                cursor.execute("SELECT id FROM users WHERE id = ?", (user_id,))
+                return cursor.fetchone() is not None
+
+            cursor.execute("SELECT COALESCE(is_active, 1) AS is_active FROM users WHERE id = ?", (user_id,))
+            row = cursor.fetchone()
+            return bool(row and row.get("is_active", 0))
+        finally:
+            conn.close()
+
+    @staticmethod
     def register_user(full_name: str, email: str, password: str, role: str = "user") -> dict:
         email_clean = email.strip().lower()
         if len(password) < 6:

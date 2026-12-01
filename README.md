@@ -4,13 +4,13 @@
 > **Backend:** Python (FastAPI Framework) — Kiến trúc Feature-Based Modular Architecture  
 > **Frontend:** JavaScript (ES6+), HTML5, CSS3 Clean Light Theme (Design System Glassmorphism)  
 > **Cơ sở dữ liệu:** Microsoft SQL Server (SSMS) & SQLite (Cơ chế chuyển đổi linh hoạt Dual-Database)  
-> **Trí tuệ nhân tạo:** Google Gemini API (`gemini-3.5-flash`) hỗ trợ Cố vấn điều hành, Lập kế hoạch & Sáng tạo kịch bản bán hàng  
+> **Trí tuệ nhân tạo:** REVENUE SYSTEM AI hợp nhất hỏi đáp nghiệp vụ, lập kế hoạch doanh thu, chiến lược giá/combo và nội dung marketing trong một giao diện
 
 ---
 
 ## 🌟 TỔNG QUAN CÁC PHÂN HỆ NGHIỆP VỤ CỐT LÕI
 
-Hệ thống được thiết kế hướng tới giải quyết trọn vẹn bài toán **Phân tích Doanh thu, Quản trị Hiệu suất Tài chính & Tối ưu Chiến lược Bán lẻ Đa kênh** (Shopee, TikTok Shop, Cửa hàng trực tiếp, Website), bao gồm 8 phân hệ chuyên sâu:
+Hệ thống tập trung vào **Phân tích Doanh thu, Quản trị Hiệu suất Tài chính & Tối ưu Chiến lược Bán lẻ Đa kênh** (Shopee, TikTok Shop, Cửa hàng trực tiếp, Website). Các chức năng AI được hợp nhất thành một không gian làm việc:
 
 ### 1. Phân Hệ Xác Thực & Quản Trị Người Dùng Đa Cấp (Auth & RBAC)
 * **Bảo mật chuẩn công nghiệp:** Đăng nhập cấp mã **JWT (JSON Web Token)** thời hạn 24 giờ, mã hóa mật khẩu an toàn bằng thuật toán `bcrypt` có Salt.
@@ -36,26 +36,34 @@ Hệ thống được thiết kế hướng tới giải quyết trọn vẹn b�
 ### 4. Báo Cáo Tài Chính P&L & Hiệu Suất Kinh Doanh (Financial P&L Report)
 * **Báo cáo Lãi - Lỗ (Profit & Loss):** Tính toán chi tiết từ Doanh thu thuần $\rightarrow$ Giá vốn hàng bán (COGS) $\rightarrow$ **Lợi nhuận gộp (Gross Profit)**.
 * **Quản lý Chi phí Vận hành (OPEX):** Quản lý các khoản mục chi phí theo tháng và theo kênh bán (Chi phí thuê mặt bằng/kho bãi, Lương nhân sự, Chi phí Marketing/Ads, Điện nước & Bao bì, Chi phí khác).
-* **Chỉ số Lợi nhuận ròng EBITDA:** Tính toán **EBITDA (Lợi nhuận trước thuế, lãi vay và khấu hao)** và Biên EBITDA (%) thời gian thực.
+* **EBITDA ước tính:** Tính lợi nhuận gộp trừ OPEX đã nhập. Chỉ số này chưa gồm khấu hao, lãi vay và thuế, nên không đại diện lợi nhuận ròng sau thuế.
 * Cho phép lọc báo cáo theo từng tháng cụ thể (`YYYY-MM`) và theo từng kênh kinh doanh.
 
-### 5. Lập Kế Hoạch & Phân Bổ Mục Tiêu Doanh Thu (AI Revenue Goal Planner - DSS)
+### 5. REVENUE SYSTEM AI — Trợ Lý Nghiệp Vụ Hợp Nhất
+Người dùng mở một màn hình duy nhất rồi chọn tác vụ theo nhu cầu. Mỗi tác vụ giữ quy trình, quyền truy cập và lịch sử nghiệp vụ tương ứng.
+
+* **Hỏi đáp nghiệp vụ:** Truy vấn số liệu doanh thu, kênh bán, tồn kho và sản phẩm bằng hội thoại.
+* **Lập kế hoạch doanh thu (DSS):** Phân bổ mục tiêu theo kênh và tạo lộ trình hành động 4 tuần.
+* **Chiến lược bán hàng:** Tóm tắt hiệu suất, gợi ý giá động và combo xả hàng.
+* **Nội dung marketing:** Tạo kịch bản video, bài quảng cáo AIDA, từ khóa và hashtag; hỗ trợ lưu và xem lại nội dung.
+
+#### Lập Kế Hoạch & Phân Bổ Mục Tiêu Doanh Thu
 * **Mô hình Hỗ trợ Ra Quyết định (DSS):** Người quản lý nhập chỉ tiêu doanh thu mong muốn hoặc chọn mức tăng trưởng nhanh (+10%, +20%, +30%).
 * **Phân rã Quota thông minh:** Gemini AI phân tích dữ liệu lịch sử để tự động chia nhỏ hạn mức doanh thu cho 4 kênh bán lẻ (Shopee, TikTok, Cửa hàng, Web) và ước tính số lượng đơn hàng / giá trị AOV cần đạt.
 * **Lộ trình hành động 4 tuần:** Vạch rõ kế hoạch hành động chiến thuật chi tiết theo từng tuần cho bộ phận Kinh doanh và Marketing.
 
-### 6. Chiến Lược Giá Động & Gợi Ý Combo Xả Kho (Dynamic Pricing & Combo Engine)
+#### Chiến Lược Giá Động & Gợi Ý Combo Xả Kho
 * **Phát hiện hàng tồn đọng:** Tự động nhận diện các mặt hàng có tốc độ bán chậm, ứ đọng vốn lâu ngày.
 * **Đề xuất Giá Động & Combo:** Gemini AI phân tích giá vốn (COGS) và đề xuất phương án giảm giá hoặc đóng gói Combo chéo (Cross-selling) để kích cầu xả hàng mà vẫn đảm bảo lợi nhuận dương.
 
-### 7. Xưởng Sáng Tạo Kịch Bản Marketing & TikTok Ads (AI Marketing Studio)
+#### Xưởng Sáng Tạo Kịch Bản Marketing & TikTok Ads
 * **Bố cục 3 cột chuyên nghiệp:** Tự động trích xuất thông tin sản phẩm từ CSDL để tạo nội dung quảng cáo đa nền tảng.
 * **Kịch bản Video TikTok 30s:** 4 phân cảnh hoàn chỉnh (Hook 3s giữ chân, Nỗi đau khách hàng, Giải pháp đột phá, Kêu gọi hành động CTA chốt đơn).
 * **Bài viết Facebook Ads AIDA:** Chuẩn cấu trúc Thu hút (Attention) - Thích thú (Interest) - Khao khát (Desire) - Hành động (Action).
 * **Bộ từ khóa SEO & Hashtag:** Tối ưu hóa lượt tìm kiếm tự nhiên trên mạng xã hội.
 * **Lịch sử kịch bản ghim góc phải:** Lưu trữ và quản lý các kịch bản đã tạo, hỗ trợ tải lại và xóa kịch bản bằng modal tùy chỉnh an toàn.
 
-### 8. Trợ Lý AI Doanh Nghiệp Thời Gian Thực (AI Business Copilot)
+#### Hỏi Đáp AI Doanh Nghiệp
 * Chatbot thông minh hỗ trợ lãnh đạo hỏi đáp trực tiếp về số liệu kinh doanh: *"Doanh thu hôm nay thế nào?"*, *"Mặt hàng nào đang bán chạy nhất?"*, *"Kênh nào có biên lợi nhuận cao nhất?"*.
 * Tự động truy xuất bối cảnh số liệu từ CSDL SQL để trả lời chính xác, lưu trữ lịch sử hội thoại riêng biệt theo từng tài khoản người dùng.
 
@@ -104,21 +112,18 @@ HeThongDACN/
 │   ├── dashboard/                  # dashboard.html (Executive Dashboard)
 │   ├── customers/                  # customer-rfm.html (Phân khúc RFM)
 │   ├── financial/                  # pnl-report.html (Báo cáo P&L & OPEX)
-│   ├── ai/                         # revenue-planner.html, ai-strategy.html, marketing-studio.html, ai-copilot.html
+│   ├── ai/                         # index.html (AI hub), các công cụ nghiệp vụ được nhúng bên trong
 │   ├── orders/                     # orders.html (Đơn hàng)
 │   ├── products/                   # products.html (Sản phẩm & Kho)
 │   ├── users/                      # users.html (Quản trị phân quyền)
 │   └── assets/                     # css/ (design system clean light) & js/ (api.js, auth.js...)
 │
-├── static/                         # BẢN GIAO DIỆN ĐỒNG BỘ PRODUCTION (FASTAPI STATIC MOUNT)
-│   ├── dashboard.html, pnl-report.html, customer-rfm.html, marketing-studio.html...
-│   ├── css/                        # main.css, dashboard.css, ai.css, auth.css...
-│   └── js/                         # api.js, dashboard.js, copilot.js, marketing-studio.js...
-│
 └── data/                           # DỮ LIỆU CSDL & SEEDER
     ├── seed.py                     # Script nạp dữ liệu mẫu 150+ đơn hàng, 16 sản phẩm, 3 tài khoản
     └── revenue_system.sqlite       # Cơ sở dữ liệu SQLite dự phòng
 ```
+
+`frontend/` là mã giao diện đang được phục vụ. Các URL cũ dạng `/static/...` chỉ chuyển hướng tương thích; dự án không có bản frontend thứ hai trong thư mục `static/`. `app_streamlit.py` là giao diện Streamlit riêng, dùng khi chủ động chạy `streamlit run app_streamlit.py`; ứng dụng mặc định là FastAPI chạy bằng `python main.py`.
 
 ---
 
@@ -156,6 +161,8 @@ JWT_SECRET=your_super_secret_jwt_key_2026
 1. Mở **SQL Server Management Studio (SSMS)**.
 2. Mở file [`database_mssql.sql`](file:///c:/Users/Public/HeThongDACN/database_mssql.sql) trong dự án.
 3. Nhấn **Execute (F5)** để tự động tạo Database `RevenueSystemDB` và toàn bộ 12 bảng dữ liệu.
+
+> **Cảnh báo:** `database_mssql.sql` xóa và tạo lại các bảng nghiệp vụ. Chỉ chạy trên cơ sở dữ liệu mới hoặc sau khi đã sao lưu; không dùng làm bản nâng cấp cho cơ sở dữ liệu đang có dữ liệu.
 
 #### 👉 CÁCH B: Dùng SQLite (Dành cho người clone code về chạy ngay không cài SQL Server)
 1. Trong file `.env`, đặt `DB_TYPE=sqlite`.
@@ -208,17 +215,17 @@ Hệ thống đã thiết lập sẵn 3 tài khoản đại diện cho các vai 
 | | `GET` | `/api/revenue/channels` | Tỷ trọng doanh thu theo 4 kênh bán lẻ |
 | | `GET` | `/api/revenue/top-products` | Danh sách sản phẩm bán chạy nhất |
 | | `GET` | `/api/revenue/rfm` | Phân khúc khách hàng theo mô hình RFM |
-| **Tài chính P&L** | `GET` | `/api/financial/pnl-summary` | Báo cáo P&L (Doanh thu, COGS, Lợi nhuận gộp, OPEX, EBITDA) |
+| **Tài chính P&L** | `GET` | `/api/financial/pnl-report` | Báo cáo P&L (Doanh thu, COGS, Lợi nhuận gộp, OPEX, EBITDA ước tính) |
 | | `GET` | `/api/financial/expenses` | Danh sách chi phí vận hành theo tháng & kênh |
 | | `POST` | `/api/financial/expenses` | Thêm / Cập nhật chi phí vận hành OPEX |
-| **Kế hoạch AI** | `POST` | `/api/ai/planner/generate` | Gemini AI phân rã chỉ tiêu doanh thu & lộ trình 4 tuần |
-| | `GET` | `/api/ai/planner/history` | Lấy lịch sử các kế hoạch doanh thu đã lưu |
+| **Kế hoạch AI** | `POST` | `/api/planner/generate` | Gemini AI phân rã chỉ tiêu doanh thu & lộ trình 4 tuần |
+| | `GET` | `/api/planner/history` | Lấy lịch sử các kế hoạch doanh thu đã lưu |
 | **Chiến lược & Copilot** | `POST` | `/api/ai/executive-summary` | Sinh tóm tắt điều hành & cảnh báo bất thường |
-| | `POST` | `/api/ai/pricing-strategy` | Đề xuất giá động và gợi ý combo xả kho |
-| | `POST` | `/api/ai/copilot/chat` | Trò chuyện trực tiếp với trợ lý AI kinh doanh |
-| | `POST` | `/api/ai/marketing/generate` | Sinh kịch bản video TikTok 30s & bài viết Facebook Ads |
-| **Đơn hàng & Kho** | `GET` | `/api/products` | Danh sách sản phẩm, tồn kho và danh mục |
-| | `POST` | `/api/orders/import` | Import dữ liệu đơn hàng từ file Excel/CSV |
+| | `POST` | `/api/ai/strategy` | Sinh chiến lược điều hành/giá theo yêu cầu |
+| | `POST` | `/api/ai/copilot` | Trò chuyện với trợ lý AI kinh doanh |
+| | `POST` | `/api/ai/marketing-campaign` | Sinh nội dung chiến dịch marketing |
+| **Đơn hàng & Kho** | `GET` | `/api/products/` | Danh sách sản phẩm, tồn kho và danh mục |
+| | `POST` | `/api/import/orders` | Import dữ liệu đơn hàng từ file Excel/CSV |
 
 ---
 

@@ -16,21 +16,29 @@ async function loadUsersList() {
   const countBadge = document.getElementById('users-count-badge');
 
   if (tbody) {
-    tbody.innerHTML = '<tr><td colspan="6" style="text-align:center; padding:24px; color:var(--text-muted);"><i class="fa-solid fa-spinner fa-spin"></i> Đang tải danh sách người dùng từ SQL Server TOM...</td></tr>';
+    tbody.innerHTML = '<tr><td colspan="7" style="text-align:center; padding:24px; color:var(--text-muted);"><i class="fa-solid fa-spinner fa-spin"></i> Đang tải danh sách người dùng...</td></tr>';
   }
 
   try {
     const res = await apiRequest('/api/auth/users');
     if (res.success && res.data) {
       if (countBadge) countBadge.textContent = `${res.data.length} Tài Khoản`;
-      renderUsersTable(res.data);
+      const canManageStatus = res.status_management_available !== false;
+      renderUsersTable(res.data, canManageStatus);
+      if (!canManageStatus) {
+        showToast('Để khóa hoặc mở tài khoản, hãy chạy migrations/003_add_users_is_active.sql trong SQL Server Management Studio.', 'warning');
+      }
     }
   } catch (err) {
+    if (countBadge) countBadge.textContent = 'Tải thất bại';
+    if (tbody) {
+      tbody.innerHTML = `<tr><td colspan="7" style="text-align:center; padding:24px; color:#b91c1c;">Không thể tải danh sách tài khoản. <button type="button" class="btn btn-secondary" onclick="loadUsersList()" style="margin-left:8px; padding:5px 10px;">Thử lại</button></td></tr>`;
+    }
     showToast('Lỗi khi tải danh sách người dùng: ' + err.message, 'error');
   }
 }
 
-function renderUsersTable(users) {
+function renderUsersTable(users, canManageStatus = true) {
   const tbody = document.getElementById('users-tbody');
   if (!tbody) return;
 
@@ -84,7 +92,7 @@ function renderUsersTable(users) {
               <option value="sales" ${u.role === 'sales' ? 'selected' : ''}>Nhân Viên Bán Hàng (Sales)</option>
               <option value="user" ${u.role === 'user' ? 'selected' : ''}>Người Dùng (User)</option>
             </select>
-            ${isSelf ? '' : `
+            ${isSelf || !canManageStatus ? '' : `
               <button type="button" class="btn btn-secondary" onclick="toggleUserStatus(${Number(u.id)}, ${isActive ? 'false' : 'true'})"
                       style="padding:5px 10px; font-size:12px; ${isActive ? 'color:#dc2626; border-color:#fecaca; background:#fef2f2;' : 'color:#16a34a; border-color:#bbf7d0; background:#f0fdf4;'}"
                       title="${isActive ? 'Khóa tài khoản' : 'Mở khóa tài khoản'}">

@@ -5,6 +5,17 @@
  */
 
 document.addEventListener('DOMContentLoaded', () => {
+  const loginNotice = new URLSearchParams(window.location.search).get('notice');
+  if (loginNotice === 'account_locked') {
+    const notice = document.createElement('div');
+    notice.setAttribute('role', 'alert');
+    notice.style.cssText = 'margin:0 0 16px;padding:12px 14px;border:1px solid #fecaca;border-radius:9px;background:#fef2f2;color:#b91c1c;font-size:13px;line-height:1.5;font-weight:600;';
+    notice.textContent = 'Tài khoản của bạn đã bị khóa. Bạn đã được đăng xuất. Vui lòng liên hệ quản trị viên để được hỗ trợ.';
+    document.querySelector('.auth-header')?.after(notice);
+    sessionStorage.removeItem('account_locked_notice');
+    history.replaceState(null, '', window.location.pathname);
+  }
+
   // 1. XỬ LÝ ĐĂNG NHẬP (LOGIN)
   const loginForm = document.getElementById('login-form');
   if (loginForm) {
