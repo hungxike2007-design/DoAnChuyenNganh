@@ -1,0 +1,22 @@
+.revenue-ai-main { min-width: 0; }
+.revenue-ai-content { padding: 22px 26px 26px; display: flex; flex-direction: column; gap: 18px; }
+.ai-welcome { display: flex; align-items: center; gap: 16px; padding: 18px 22px; background: linear-gradient(115deg,#eff6ff,#fff 70%); border: 1px solid #dbeafe; border-radius: 14px; }
+.welcome-icon { flex: 0 0 48px; height: 48px; display:grid; place-items:center; border-radius: 14px; color:#2563eb; background:#dbeafe; font-size:21px; }
+.eyebrow { color:#2563eb; font-size:10px; letter-spacing:.1em; font-weight:800; }
+.ai-welcome h2 { margin:3px 0 4px; color:#0f172a; font-size:18px; }
+.ai-welcome p { margin:0; color:#64748b; font-size:12.5px; }
+.ai-status { color:#166534; background:#f0fdf4; border:1px solid #bbf7d0; border-radius:999px; padding:7px 11px; font-size:11px; font-weight:700; white-space:nowrap; }
+.ai-status i { font-size:7px; margin-right:5px; }
+.ai-tools { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:10px; }
+.ai-tool { display:flex; align-items:center; text-align:left; gap:11px; min-width:0; padding:13px; border:1px solid #e2e8f0; border-radius:12px; color:#334155; background:white; cursor:pointer; transition:.18s ease; }
+.ai-tool[hidden] { display:none!important; }
+.ai-tool:hover { border-color:#93c5fd; transform:translateY(-1px); }
+.ai-tool.active { color:#1d4ed8; border-color:#60a5fa; background:#eff6ff; box-shadow:0 2px 8px #2563eb12; }
+.ai-tool>i { font-size:18px; width:22px; text-align:center; }
+.ai-tool span { display:grid; gap:4px; }
+.ai-tool b { font-size:12px; }
+.ai-tool small { color:#64748b; font-size:10px; }
+.tool-frame-wrap { background:#f8fafc; border:1px solid #e2e8f0; border-radius:14px; overflow:hidden; min-height:620px; }
+#ai-tool-frame { display:block; width:100%; height:calc(100vh - 330px); min-height:620px; border:0; background:#f8fafc; }
+@media(max-width:1100px) { .ai-tools { grid-template-columns:repeat(2,minmax(0,1fr)); } #ai-tool-frame { height:calc(100vh - 390px); } }
+@media(max-width:650px) { .revenue-ai-content { padding:14px; } .ai-welcome { align-items:flex-start; padding:15px; } .ai-welcome h2 { font-size:16px; } .ai-tools { grid-template-columns:1fr 1fr; gap:7px; } .ai-tool { padding:10px 8px; gap:7px; } .ai-tool b { font-size:10px; } .ai-tool small { font-size:9px; } #ai-tool-frame { min-height:640px; height:70vh; } .ai-status { display:none; } }

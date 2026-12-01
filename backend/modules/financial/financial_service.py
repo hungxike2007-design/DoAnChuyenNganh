@@ -4,7 +4,7 @@ MODULE NGHIỆP VỤ TÀI CHÍNH & BÁO CÁO KẾT QUẢ KINH DOANH (FINANCIAL P
 ==============================================================================
 Chức năng:
 - Bóc tách toàn diện P&L: Doanh thu danh nghĩa, Giảm trừ chiết khấu, Doanh thu thuần,
-  Giá vốn hàng bán (COGS), Lợi nhuận gộp, Chi phí vận hành (OPEX), EBITDA (Lợi nhuận ròng).
+  Giá vốn hàng bán (COGS), Lợi nhuận gộp, Chi phí vận hành (OPEX), EBITDA ước tính.
 - Phân tích tăng trưởng so với tháng trước (MoM Growth %) và tính toán tỷ trọng trên doanh thu thuần.
 - Quản lý cấu hình chi phí vận hành hàng tháng (bảng financial_expenses).
 ==============================================================================
@@ -162,7 +162,7 @@ class FinancialService:
             curr_opex = fetch_opex(month_str)
             prev_opex = fetch_opex(prev_month_str)
 
-            # 3. Tính toán Lợi nhuận gộp & Lợi nhuận ròng
+            # 3. Tính lợi nhuận gộp và EBITDA ước tính (chưa gồm khấu hao, lãi vay, thuế)
             curr_gross_profit = curr_metrics["net_revenue"] - curr_metrics["cogs"]
             curr_gross_margin = round((curr_gross_profit / curr_metrics["net_revenue"] * 100), 1) if curr_metrics["net_revenue"] > 0 else 0.0
 
@@ -281,7 +281,7 @@ class FinancialService:
                 },
                 {
                     "code": "07",
-                    "label": "VII. Lợi nhuận thuần từ hoạt động kinh doanh (EBITDA / Net Profit)",
+                    "label": "VII. EBITDA ước tính (Lợi nhuận gộp trừ OPEX; chưa gồm khấu hao, lãi vay và thuế)",
                     "current": curr_ebitda,
                     "previous": prev_ebitda,
                     "share_pct": curr_net_margin,
@@ -305,7 +305,7 @@ class FinancialService:
                 {"label": "Giá Vốn (COGS)", "value": -curr_metrics["cogs"], "type": "subtraction"},
                 {"label": "Lợi Nhuận Gộp", "value": curr_gross_profit, "type": "subtotal"},
                 {"label": "Chi Phí OPEX", "value": -curr_opex["total"], "type": "subtraction"},
-                {"label": "Lợi Nhuận Ròng", "value": curr_ebitda, "type": "result"}
+                {"label": "EBITDA ước tính", "value": curr_ebitda, "type": "result"}
             ]
 
             return {
@@ -325,6 +325,8 @@ class FinancialService:
                     "total_opex": curr_opex["total"],
                     "total_opex_mom": calc_mom(curr_opex["total"], prev_opex["total"]),
                     "ebitda": curr_ebitda,
+                    "ebitda_margin": curr_net_margin,
+                    # Kept temporarily for clients using the previous response field name.
                     "net_margin": curr_net_margin,
                     "ebitda_mom": calc_mom(curr_ebitda, prev_ebitda),
                     "completed_orders": curr_metrics["completed_count"],

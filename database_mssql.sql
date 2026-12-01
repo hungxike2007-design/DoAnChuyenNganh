@@ -37,6 +37,7 @@ CREATE TABLE users (
     password_hash NVARCHAR(255) NOT NULL,
     role NVARCHAR(20) DEFAULT 'user' CHECK(role IN ('admin', 'manager', 'sales', 'user')),
     avatar_url NVARCHAR(500) DEFAULT '',
+    is_active INT NOT NULL DEFAULT 1,
     created_at DATETIME2 DEFAULT GETDATE(),
     updated_at DATETIME2 DEFAULT GETDATE()
 );

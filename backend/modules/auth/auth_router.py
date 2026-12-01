@@ -46,7 +46,7 @@ class ResetPasswordRequest(BaseModel):
 
 
 # Dependency để bảo vệ endpoint cần đăng nhập
-def get_current_user(request: Request, authorization: Optional[str] = Header(None)) -> dict:
+def get_current_user(request: Request, response: Response, authorization: Optional[str] = Header(None)) -> dict:
     token = request.cookies.get("dacn_token")
     if not token and authorization and authorization.startswith("Bearer "):
         token = authorization.split(" ", 1)[1]
@@ -54,7 +54,18 @@ def get_current_user(request: Request, authorization: Optional[str] = Header(Non
         raise HTTPException(status_code=401, detail="Vui lòng đăng nhập để tiếp tục.")
     try:
         payload = decode_access_token(token)
+        user_id = int(payload.get("sub", 0))
+        if not AuthService.is_user_active(user_id):
+            response.delete_cookie("dacn_token", path="/", httponly=True,
+                                   secure=os.getenv("COOKIE_SECURE", "false").lower() == "true",
+                                   samesite="lax")
+            raise HTTPException(
+                status_code=403,
+                detail={"code": "ACCOUNT_LOCKED", "message": "Tài khoản của bạn đã bị khóa. Vui lòng liên hệ quản trị viên."}
+            )
         return payload
+    except HTTPException:
+        raise
     except ValueError as e:
         raise HTTPException(status_code=403, detail=str(e))
 
@@ -235,27 +246,42 @@ def get_all_users(admin: dict = Depends(require_roles("admin"))):
     """Admin lấy danh sách toàn bộ người dùng và vai trò."""
     from backend.config.db import DB_TYPE, get_db_connection
     conn = get_db_connection()
-    cursor = conn.cursor()
-    created_at_expr = "strftime('%Y-%m-%d', u.created_at) as created_at" if DB_TYPE != "mssql" else "CONVERT(VARCHAR(10), u.created_at, 120) as created_at"
-    group_by_expr = "strftime('%Y-%m-%d', u.created_at)" if DB_TYPE != "mssql" else "CONVERT(VARCHAR(10), u.created_at, 120)"
-    cursor.execute(f"""
-        SELECT u.id, u.full_name, u.email, u.role, u.avatar_url,
-               COALESCE(u.is_active, 1) as is_active,
-               {created_at_expr},
-               COUNT(o.id) as total_orders,
-               COALESCE(SUM(o.net_amount), 0) as total_revenue
-        FROM users u
-        LEFT JOIN orders o ON u.id = o.user_id AND o.status = 'completed'
-        GROUP BY u.id, u.full_name, u.email, u.role, u.avatar_url, u.is_active, {group_by_expr}
-        ORDER BY total_revenue DESC, u.id ASC
-    """)
-    users = cursor.fetchall()
-    conn.close()
+    try:
+        cursor = conn.cursor()
+        if DB_TYPE == "mssql":
+            cursor.execute("SELECT CASE WHEN COL_LENGTH('dbo.users', 'is_active') IS NULL THEN 0 ELSE 1 END AS has_is_active")
+            has_active_column = bool((cursor.fetchone() or {}).get("has_is_active", 0))
+            created_at_expr = "CONVERT(VARCHAR(10), u.created_at, 120)"
+        else:
+            cursor.execute("PRAGMA table_info(users)")
+            user_columns = {row.get("name") if isinstance(row, dict) else row[1] for row in cursor.fetchall()}
+            has_active_column = "is_active" in user_columns
+            created_at_expr = "strftime('%Y-%m-%d', u.created_at)"
+
+        active_expr = "COALESCE(u.is_active, 1)" if has_active_column else "1"
+        cursor.execute(f"""
+            SELECT u.id, u.full_name, u.email, u.role, u.avatar_url,
+                   {active_expr} as is_active,
+                   {created_at_expr} as created_at,
+                   COALESCE(sales.total_orders, 0) as total_orders,
+                   COALESCE(sales.total_revenue, 0) as total_revenue
+            FROM users u
+            LEFT JOIN (
+                SELECT user_id, COUNT(*) as total_orders, SUM(net_amount) as total_revenue
+                FROM orders
+                WHERE status = 'completed'
+                GROUP BY user_id
+            ) sales ON sales.user_id = u.id
+            ORDER BY total_revenue DESC, u.id ASC
+        """)
+        users = cursor.fetchall()
+    finally:
+        conn.close()
     for u in users:
         u["total_revenue"] = float(u.get("total_revenue", 0.0) or 0.0)
         u["total_orders"] = int(u.get("total_orders", 0) or 0)
         u["is_active"] = bool(u.get("is_active", 1))
-    return {"success": True, "data": users}
+    return {"success": True, "data": users, "status_management_available": has_active_column}
 
 
 @router.put("/users/{user_id}/status")
@@ -264,9 +290,19 @@ def update_user_status(user_id: int, req: UpdateUserStatusRequest, request: Requ
     if user_id == int(admin["sub"]) and not req.isActive:
         raise HTTPException(status_code=400, detail="Không thể tự khóa tài khoản Admin đang đăng nhập.")
 
-    from backend.config.db import get_db_connection
+    from backend.config.db import DB_TYPE, get_db_connection
     conn = get_db_connection()
     cursor = conn.cursor()
+    if DB_TYPE == "mssql":
+        cursor.execute("SELECT CASE WHEN COL_LENGTH('dbo.users', 'is_active') IS NULL THEN 0 ELSE 1 END AS has_is_active")
+        has_active_column = bool((cursor.fetchone() or {}).get("has_is_active", 0))
+    else:
+        cursor.execute("PRAGMA table_info(users)")
+        columns = {row.get("name") if isinstance(row, dict) else row[1] for row in cursor.fetchall()}
+        has_active_column = "is_active" in columns
+    if not has_active_column:
+        conn.close()
+        raise HTTPException(status_code=409, detail="Cơ sở dữ liệu chưa có cột trạng thái tài khoản. Hãy chạy migrations/003_add_users_is_active.sql trong SSMS.")
     cursor.execute("SELECT id, email, COALESCE(is_active, 1) as is_active FROM users WHERE id = ?", (user_id,))
     target = cursor.fetchone()
     if not target:

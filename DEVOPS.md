@@ -13,6 +13,8 @@ Các thao tác qua ứng dụng tạo log trong `audit_logs`. Bảng được t�
 
 Để gỡ tính năng lợi nhuận đóng góp theo đơn trên database cũ, migration `migrations/002_remove_order_profit_tables.sql` xóa `dbo.order_fee_status` và `dbo.order_costs` cùng dữ liệu trong hai bảng đó.
 
+Nếu trang quản trị người dùng báo lỗi HTTP 500 trên SQL Server, chạy `migrations/003_add_users_is_active.sql` trong SSMS để bổ sung cột trạng thái tài khoản. Migration chỉ thêm cột khi còn thiếu và đặt các tài khoản hiện có ở trạng thái đang hoạt động; nó không xóa dữ liệu.
+
 ## Chạy bằng Docker
 
 ```bash

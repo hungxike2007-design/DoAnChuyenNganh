@@ -32,6 +32,37 @@ async function logout() {
   window.location.href = '/frontend/auth/login.html';
 }
 
+let lockedAccountRedirectStarted = false;
+async function handleLockedAccount() {
+  if (lockedAccountRedirectStarted) return;
+  lockedAccountRedirectStarted = true;
+  localStorage.removeItem('dacn_token');
+  localStorage.removeItem('dacn_user');
+  sessionStorage.setItem('account_locked_notice', '1');
+  try { await fetch('/api/auth/logout', { method: 'POST', credentials: 'same-origin' }); } catch (_) {}
+  window.location.replace('/frontend/auth/login.html?notice=account_locked');
+}
+
+function startAccountStatusPolling() {
+  if (window.location.pathname.startsWith('/frontend/auth/')) return;
+  let checking = false;
+  window.setInterval(async () => {
+    if (checking || !getUser()) return;
+    checking = true;
+    try {
+      const response = await fetch('/api/auth/me', { credentials: 'same-origin', cache: 'no-store' });
+      if (response.status === 403) {
+        const data = await response.json().catch(() => ({}));
+        if (data.detail?.code === 'ACCOUNT_LOCKED') await handleLockedAccount();
+      }
+    } catch (_) {
+      // A temporary network failure should not log out the user.
+    } finally {
+      checking = false;
+    }
+  }, 3000);
+}
+
 // Wrapper Fetch tự động gán Bearer Token và xử lý lỗi
 async function apiRequest(endpoint, options = {}) {
   const headers = {
@@ -50,11 +81,16 @@ async function apiRequest(endpoint, options = {}) {
     const data = await response.json().catch(() => ({}));
 
     if (!response.ok) {
+      const detail = data.detail;
+      if (response.status === 403 && detail?.code === 'ACCOUNT_LOCKED') {
+        handleLockedAccount();
+        throw new Error(detail.message || 'Tài khoản của bạn đã bị khóa.');
+      }
       if (response.status === 401 || response.status === 403) {
         // Token hết hạn hoặc không có quyền
         console.warn('Phiên đăng nhập hết hạn hoặc không hợp lệ.');
       }
-      throw new Error(data.detail || data.message || `Lỗi HTTP ${response.status}`);
+      throw new Error((typeof detail === 'string' ? detail : detail?.message) || data.message || `Lỗi HTTP ${response.status}`);
     }
 
     return data;
@@ -448,4 +484,14 @@ function openChangePasswordModal() {
 
 document.addEventListener('DOMContentLoaded', () => {
   renderSidebarUser();
+  startAccountStatusPolling();
+  const aiGroup = document.getElementById('nav-group-ai');
+  if (aiGroup) {
+    const sectionTitle = aiGroup.querySelector('.nav-section-title');
+    const aiLink = document.createElement('a');
+    aiLink.href = '/frontend/ai/index.html';
+    aiLink.className = `nav-link${location.pathname.startsWith('/frontend/ai/') ? ' active' : ''}`;
+    aiLink.innerHTML = '<i class="fa-solid fa-brain"></i><span>REVENUE SYSTEM AI</span>';
+    aiGroup.replaceChildren(...[sectionTitle, aiLink].filter(Boolean));
+  }
 });
