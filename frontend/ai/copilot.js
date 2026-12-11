@@ -193,7 +193,7 @@ function appendLoadingBubble() {
     <div class="chat-avatar"><i class="fa-solid fa-brain"></i></div>
     <div class="chat-content" style="display:flex; align-items:center; gap:8px;">
       <i class="fa-solid fa-spinner fa-spin"></i>
-      <span>Gemini AI đang tra cứu dữ liệu & suy luận...</span>
+      <span>Nova AI đang tra cứu dữ liệu & suy luận...</span>
     </div>
   `;
   messagesArea.appendChild(bubble);

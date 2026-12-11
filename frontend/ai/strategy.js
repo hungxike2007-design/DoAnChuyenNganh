@@ -1,6 +1,6 @@
 /**
  * ==============================================================================
- * LOGIC TỐI ƯU CHIẾN LƯỢC BÁN HÀNG TÍCH HỢP GEMINI AI (STRATEGY JS)
+ * LOGIC TỐI ƯU CHIẾN LƯỢC BÁN HÀNG TÍCH HỢP NOVA AI (STRATEGY JS)
  * ==============================================================================
  */
 
@@ -101,7 +101,7 @@ async function initGoalPlanner() {
     });
   }
 
-  // Nút chạy Gemini AI phân rã mục tiêu
+  // Nút chạy Nova AI phân rã mục tiêu
   if (btnRunPlan) {
     btnRunPlan.addEventListener('click', async () => {
       await executeRevenuePlan();
@@ -132,7 +132,7 @@ async function executeRevenuePlan() {
     // Đổi thông điệp loading chuyên nghiệp
     const loadingTitle = loadingEl.querySelector('h3');
     const loadingDesc = loadingEl.querySelector('p');
-    if (loadingTitle) loadingTitle.textContent = 'Gemini AI Đang Phân Rã Mục Tiêu Doanh Thu...';
+    if (loadingTitle) loadingTitle.textContent = 'Nova AI Đang Phân Rã Mục Tiêu Doanh Thu...';
     if (loadingDesc) loadingDesc.textContent = 'Đang tính toán hạn mức cho 4 kênh bán lẻ, giỏ hàng AOV và lập lộ trình 4 tuần.';
     loadingEl.style.display = 'block';
 
@@ -189,7 +189,7 @@ function renderGoalPlanResults(plan) {
   // 3. Phân bổ Quota 4 Kênh bán lẻ
   renderChannelQuotaCards(plan.channelQuotas || []);
 
-  // 4. Lộ trình 4 tuần & Nhận xét chiến lược từ Gemini AI
+  // 4. Lộ trình 4 tuần & Nhận xét chiến lược từ Nova AI
   const markdownEl = document.getElementById('plan-ai-markdown');
   if (markdownEl) {
     markdownEl.innerHTML = renderMarkdown(plan.content);
@@ -262,7 +262,7 @@ async function generateStrategy(endpoint, title) {
 
     const loadingTitle = loadingEl.querySelector('h3');
     const loadingDesc = loadingEl.querySelector('p');
-    if (loadingTitle) loadingTitle.textContent = 'Gemini AI Đang Phân Tích Dữ Liệu SQL...';
+    if (loadingTitle) loadingTitle.textContent = 'Nova AI Đang Phân Tích Dữ Liệu SQL...';
     if (loadingDesc) loadingDesc.textContent = 'Đang tính toán ma trận tương quan doanh số, chu kỳ tồn kho và xây dựng kịch bản tối ưu.';
     loadingEl.style.display = 'block';
 
@@ -274,7 +274,7 @@ async function generateStrategy(endpoint, title) {
       
       if (modelBadge) {
         modelBadge.textContent = res.data.isLiveAI 
-          ? `Google Gemini (${res.data.model})` 
+          ? `Nova AI (${res.data.model})` 
           : 'Chế độ Demo (Chưa gán key)';
         modelBadge.className = res.data.isLiveAI ? 'badge-tag badge-success' : 'badge-tag badge-warning';
       }
@@ -282,7 +282,7 @@ async function generateStrategy(endpoint, title) {
       loadingEl.style.display = 'none';
       resultBox.style.display = 'block';
       resultBox.scrollIntoView({ behavior: 'smooth', block: 'start' });
-      showToast('Gemini AI đã hoàn thành phân tích!', 'success');
+      showToast('Nova AI đã hoàn thành phân tích!', 'success');
       loadStrategyHistory();
     }
   } catch (err) {

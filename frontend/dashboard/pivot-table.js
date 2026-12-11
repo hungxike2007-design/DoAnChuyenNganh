@@ -276,7 +276,7 @@ function renderPivotChart(data) {
 }
 
 /**
- * 4. Gọi Gemini AI phân tích ma trận
+ * 4. Gọi Nova AI phân tích ma trận
  */
 async function loadAiInsight() {
   if (!currentPivotData) {
@@ -293,7 +293,7 @@ async function loadAiInsight() {
     aiContent.innerHTML = `
       <div style="padding:16px 0; display:flex; align-items:center; gap:10px; color:#15803d;">
         <i class="fa-solid fa-spinner fa-spin fa-lg"></i>
-        <span>Gemini AI đang phân tích toàn bộ ma trận số liệu và giải mã các điểm vàng doanh thu...</span>
+        <span>Nova AI đang phân tích toàn bộ ma trận số liệu và giải mã các điểm vàng doanh thu...</span>
       </div>
     `;
   }
@@ -305,7 +305,7 @@ async function loadAiInsight() {
     });
 
     if (res.success && res.data) {
-      if (aiBadge) aiBadge.textContent = res.data.model || 'Gemini 3.5 Flash';
+      if (aiBadge) aiBadge.textContent = res.data.model || 'Nova AI 3.5 Flash';
       if (aiContent) {
         aiContent.innerHTML = formatMarkdownToHtml(res.data.insight_text || '');
       }
@@ -313,7 +313,7 @@ async function loadAiInsight() {
       if (aiContent) aiContent.innerHTML = `<p style="color:#ef4444;">Lỗi khi gọi AI: ${res.message || 'Không có phản hồi'}</p>`;
     }
   } catch (err) {
-    console.error('Lỗi Gemini AI Insight:', err);
+    console.error('Lỗi Nova AI Insight:', err);
     if (aiContent) aiContent.innerHTML = `<p style="color:#ef4444;">Không thể kết nối dịch vụ AI: ${err.message}</p>`;
   }
 }

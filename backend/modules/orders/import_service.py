@@ -627,11 +627,8 @@ class ImportService:
             categories = {strip_accents_and_normalize(c["name"]): c["id"] for c in cursor.fetchall()}
             default_cat_id = list(categories.values())[0] if categories else 1
 
-            # Lấy sản phẩm hiện có
-            if user_id:
-                cursor.execute("SELECT id, sku FROM products WHERE user_id = ?", (user_id,))
-            else:
-                cursor.execute("SELECT id, sku FROM products")
+            # Lấy toàn bộ SKU hiện có trong bảng products (cột sku có ràng buộc UNIQUE toàn bảng)
+            cursor.execute("SELECT id, sku FROM products")
             existing_skus = {p["sku"].upper(): p["id"] for p in cursor.fetchall() if p.get("sku")}
 
             created_count = 0
@@ -681,12 +678,15 @@ class ImportService:
                     updated_count += 1
                 else:
                     # Tạo sản phẩm mới
-                    cursor.execute("""
-                        INSERT INTO products (sku, name, category_id, cost_price, selling_price, stock_quantity, user_id)
-                        VALUES (?, ?, ?, ?, ?, ?, ?)
-                    """, (sku_val, name_val, cat_id, c_price, s_price, stock_val, user_id))
+                    new_prod_id = execute_insert_and_get_id(
+                        cursor,
+                        "INSERT INTO products (sku, name, category_id, cost_price, selling_price, stock_quantity, user_id) OUTPUT INSERTED.id VALUES (?, ?, ?, ?, ?, ?, ?)",
+                        "INSERT INTO products (sku, name, category_id, cost_price, selling_price, stock_quantity, user_id) VALUES (?, ?, ?, ?, ?, ?, ?)",
+                        (sku_val, name_val, cat_id, c_price, s_price, stock_val, user_id)
+                    )
                     created_count += 1
-                    existing_skus[sku_val] = True
+                    if new_prod_id:
+                        existing_skus[sku_val] = new_prod_id
 
             conn.commit()
             conn.close()

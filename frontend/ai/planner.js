@@ -105,7 +105,7 @@ function setupInputFormatting() {
 }
 
 /**
- * 4. Bắt sự kiện nút bấm thực thi phân rã mục tiêu bằng Gemini AI
+ * 4. Bắt sự kiện nút bấm thực thi phân rã mục tiêu bằng Nova AI
  */
 function setupRunButton() {
   const btnRun = document.getElementById('btn-run-planner');
@@ -151,7 +151,7 @@ async function executeGoalPlanning() {
         resultsWrapper.style.display = 'block';
         resultsWrapper.scrollIntoView({ behavior: 'smooth', block: 'start' });
       }
-      showToast('Gemini AI đã hoàn tất phân rã mục tiêu và lập lộ trình!', 'success');
+      showToast('Nova AI đã hoàn tất phân rã mục tiêu và lập lộ trình!', 'success');
       loadPlanHistory();
     }
   } catch (err) {
@@ -192,7 +192,7 @@ function renderPlannerResults(plan) {
   // C. Phân bổ Quota 4 Kênh bán lẻ
   renderChannelQuotas(plan.channelQuotas || []);
 
-  // D. Lộ trình 4 tuần & Tư vấn chiến lược của Gemini AI
+  // D. Lộ trình 4 tuần & Tư vấn chiến lược của Nova AI
   const markdownBox = document.getElementById('plan-roadmap-markdown');
   if (markdownBox) {
     markdownBox.innerHTML = renderMarkdown(plan.content);

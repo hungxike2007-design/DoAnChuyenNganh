@@ -37,13 +37,13 @@ async function loadProductsDropdown() {
     const res = await apiRequest('/api/products/');
     if (res && res.success && Array.isArray(res.data) && res.data.length > 0) {
       productsList = res.data;
-      selectEl.innerHTML = '<option value="">-- Chọn sản phẩm có sẵn trong kho (' + productsList.length + ' sản phẩm) --</option>' +
+      selectEl.innerHTML = `<option value="">-- Tự nhập hoặc chọn SP (${productsList.length}) --</option>` +
         productsList.map(p => {
           const price = p.selling_price || p.price || 0;
           return `<option value="${p.id}">${escapeHtml(p.name)} (${formatVND(price)})</option>`;
         }).join('');
     } else {
-      selectEl.innerHTML = '<option value="">-- Tự nhập thông tin sản phẩm bên dưới --</option>';
+      selectEl.innerHTML = '<option value="">-- Tự nhập thông tin sản phẩm --</option><option value="" disabled>-- Kho hàng hiện chưa có SP --</option>';
     }
   } catch (err) {
     console.warn('Không tải được danh mục sản phẩm, chuyển sang chế độ nhập tay:', err);
@@ -89,14 +89,21 @@ function parseUrlParams() {
  * Xử lý khi người dùng chọn sản phẩm từ dropdown
  */
 function onProductSelect(productId) {
-  if (!productId) return;
-  const product = productsList.find(p => String(p.id) === String(productId));
-  if (!product) return;
-
   const nameInput = document.getElementById('input-product-name');
   const priceInput = document.getElementById('input-product-price');
   const catInput = document.getElementById('input-product-category');
   const audienceInput = document.getElementById('input-target-audience');
+
+  if (!productId) {
+    if (nameInput) { nameInput.value = ''; nameInput.focus(); }
+    if (priceInput) priceInput.value = '';
+    if (catInput) catInput.value = '';
+    if (audienceInput) audienceInput.value = '';
+    return;
+  }
+
+  const product = productsList.find(p => String(p.id) === String(productId));
+  if (!product) return;
 
   if (nameInput) nameInput.value = product.name || '';
   if (priceInput) priceInput.value = product.selling_price || product.price || '';
@@ -188,7 +195,7 @@ async function generateCampaign() {
   } finally {
     if (btnGenerate) {
       btnGenerate.disabled = false;
-      btnGenerate.innerHTML = '<i class="fa-solid fa-wand-magic-sparkles"></i> Xuất Bản Kịch Bản & Content (Gemini)';
+      btnGenerate.innerHTML = '<i class="fa-solid fa-wand-magic-sparkles"></i> Xuất Bản Kịch Bản & Content (Nova AI)';
     }
   }
 }
@@ -514,7 +521,7 @@ function exportScriptText() {
   const keywords = seo.target_keywords || seo.keywords || [];
 
   const fullReport = `======================================================================
-BẢN KẾ HOẠCH MARKETING & KỊCH BẢN TIKTOK TỰ ĐỘNG - GEMINI AI
+BẢN KẾ HOẠCH MARKETING & KỊCH BẢN TIKTOK TỰ ĐỘNG - NOVA AI
 Hệ Thống Phân Tích Doanh Thu AI
 ======================================================================
 
