@@ -17,6 +17,8 @@ document.addEventListener('DOMContentLoaded', async () => {
   if (!requireAuth()) return;
   const user = getUser();
   const role = (user?.role || 'user').toLowerCase();
+  checkSavedRevenueAlert(user);
+  window.setInterval(() => checkSavedRevenueAlert(user), 60 * 60 * 1000);
 
   // Thiết lập sự kiện đổi bộ lọc thời gian
   const filterBtns = document.querySelectorAll('.btn-timeframe');
@@ -39,6 +41,21 @@ document.addEventListener('DOMContentLoaded', async () => {
     setupUserDashboard();
   }
 });
+
+async function checkSavedRevenueAlert(user) {
+  const account = user?.id || user?.user_id || user?.sub || user?.email || 'account';
+  for (const period of ['month', 'year']) {
+    const threshold = localStorage.getItem(`revenue-alert:${account}:${period}`);
+    if (threshold === null || Number(threshold) <= 0) continue;
+    try {
+      const res = await apiRequest(`/api/analytics/revenue-alert?period=${period}&threshold=${encodeURIComponent(threshold)}`);
+      const stateKey = `revenue-alert-state:${account}:${period}`;
+      const isBelow = Boolean(res?.data?.below_threshold);
+      if (isBelow && localStorage.getItem(stateKey) !== 'below') showToast(`Cảnh báo doanh thu ${period === 'month' ? 'tháng' : 'năm'}: ${formatVND(res.data.revenue)} dưới ngưỡng ${formatVND(res.data.threshold)}.`, 'warning');
+      localStorage.setItem(stateKey, isBelow ? 'below' : 'ok');
+    } catch (e) { console.warn('Không thể kiểm tra ngưỡng doanh thu:', e.message); }
+  }
+}
 
 async function setupAdminDashboard() {
   const rankingSection = document.getElementById('admin-user-ranking-section');

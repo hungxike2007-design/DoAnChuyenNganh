@@ -13,7 +13,7 @@ Các Endpoint:
 
 import os
 from fastapi import APIRouter, HTTPException, Depends, Header, Request, Response
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 from typing import Optional
 from backend.modules.auth.auth_service import AuthService, decode_access_token
 
@@ -204,6 +204,11 @@ class AdminCreateUserRequest(BaseModel):
     role: str = "sales"
 
 
+class AdminUpdateUserRequest(BaseModel):
+    fullName: str = Field(..., min_length=1, max_length=120)
+    email: str = Field(..., min_length=5, max_length=254)
+
+
 class ChangePasswordRequest(BaseModel):
     oldPassword: str
     newPassword: str
@@ -282,6 +287,26 @@ def get_all_users(admin: dict = Depends(require_roles("admin"))):
         u["total_orders"] = int(u.get("total_orders", 0) or 0)
         u["is_active"] = bool(u.get("is_active", 1))
     return {"success": True, "data": users, "status_management_available": has_active_column}
+
+
+@router.put("/users/{user_id}")
+def admin_update_user(user_id: int, req: AdminUpdateUserRequest, request: Request, admin: dict = Depends(require_roles("admin"))):
+    full_name=req.fullName.strip(); email=req.email.strip().lower()
+    if not full_name or "@" not in email or email.startswith("@") or email.endswith("@"):
+        raise HTTPException(status_code=400, detail="Họ tên hoặc email không hợp lệ.")
+    conn=get_db_connection();cur=conn.cursor()
+    cur.execute("SELECT id,full_name,email,role FROM users WHERE id=?",(user_id,));old=cur.fetchone()
+    if not old:
+        conn.close();raise HTTPException(status_code=404,detail="Không tìm thấy nhân viên/tài khoản.")
+    cur.execute("SELECT id FROM users WHERE LOWER(email)=? AND id<>?",(email,user_id))
+    if cur.fetchone():
+        conn.close();raise HTTPException(status_code=409,detail="Email này đã được tài khoản khác sử dụng.")
+    cur.execute("UPDATE users SET full_name=?,email=? WHERE id=?",(full_name,email,user_id));conn.commit();conn.close()
+    from backend.modules.audit.audit_service import AuditService
+    AuditService.record_audit("UPDATE_STAFF_PROFILE","users",str(user_id),int(admin["sub"]),str(admin.get("email") or ""),str(admin.get("role") or ""),
+        {"full_name":old.get("full_name"),"email":old.get("email")},{"full_name":full_name,"email":email},
+        request.client.host if request and request.client else "",request.headers.get("user-agent", "") if request else "")
+    return {"success":True,"message":"Đã cập nhật hồ sơ nhân viên/tài khoản."}
 
 
 @router.put("/users/{user_id}/status")

@@ -4,6 +4,9 @@
  * ==============================================================================
  */
 
+let adminUsers = [];
+let editingStaffId = null;
+
 document.addEventListener('DOMContentLoaded', async () => {
   // Chỉ tài khoản có Role = admin mới được truy cập!
   if (!checkPageRole(['admin'])) return;
@@ -22,6 +25,7 @@ async function loadUsersList() {
   try {
     const res = await apiRequest('/api/auth/users');
     if (res.success && res.data) {
+      adminUsers = res.data;
       if (countBadge) countBadge.textContent = `${res.data.length} Tài Khoản`;
       const canManageStatus = res.status_management_available !== false;
       renderUsersTable(res.data, canManageStatus);
@@ -86,6 +90,7 @@ function renderUsersTable(users, canManageStatus = true) {
         </td>
         <td>
           <div style="display:flex; align-items:center; gap:8px;">
+            <button type="button" class="btn btn-secondary" onclick="editStaffProfile(${Number(u.id)})" style="padding:5px 9px;font-size:12px;" title="Sửa hồ sơ nhân viên"><i class="fa-solid fa-pen"></i> Hồ sơ</button>
             <select onchange="updateUserRole(${u.id}, this.value)" style="background:#ffffff; color:#0f172a; border:1px solid #cbd5e1; padding:6px 10px; border-radius:6px; font-size:12px; cursor:pointer;">
               <option value="admin" ${u.role === 'admin' ? 'selected' : ''}>Quản Trị Viên (Admin)</option>
               <option value="manager" ${u.role === 'manager' ? 'selected' : ''}>Quản Lý (Manager)</option>
@@ -220,12 +225,33 @@ function closeAuditDetail() {
 }
 
 function openCreateUserModal() {
+  editingStaffId = null;
   ['new-user-name', 'new-user-email', 'new-user-password'].forEach(id => {
     const el = document.getElementById(id);
     if (el) el.value = '';
   });
+  document.getElementById('user-modal-title').textContent = 'Tạo Tài Khoản Nội Bộ';
+  document.getElementById('new-user-password-wrap').style.display = '';
+  document.getElementById('new-user-password').required = true;
+  document.getElementById('new-user-role-wrap').style.display = '';
+  document.getElementById('user-modal-submit').textContent = 'Tạo Tài Khoản';
   document.getElementById('new-user-role').value = 'sales';
   document.getElementById('create-user-modal').style.display = 'flex';
+}
+
+function editStaffProfile(userId) {
+  const user=adminUsers.find(u=>Number(u.id)===Number(userId));
+  if(!user)return;
+  editingStaffId=Number(user.id);
+  document.getElementById('new-user-name').value=user.full_name||'';
+  document.getElementById('new-user-email').value=user.email||'';
+  document.getElementById('new-user-password').value='';
+  document.getElementById('new-user-password').required=false;
+  document.getElementById('new-user-password-wrap').style.display='none';
+  document.getElementById('new-user-role-wrap').style.display='none';
+  document.getElementById('user-modal-title').textContent='Cập nhật hồ sơ nhân viên';
+  document.getElementById('user-modal-submit').textContent='Lưu hồ sơ';
+  document.getElementById('create-user-modal').style.display='flex';
 }
 
 function closeCreateUserModal() {
@@ -238,6 +264,11 @@ async function handleCreateUser() {
   const password = document.getElementById('new-user-password').value;
   const role = document.getElementById('new-user-role').value;
   try {
+    if(editingStaffId){
+      const res=await apiRequest(`/api/auth/users/${editingStaffId}`,{method:'PUT',body:JSON.stringify({fullName,email})});
+      if(res.success){showToast(res.message,'success');closeCreateUserModal();await loadUsersList();}
+      return;
+    }
     const res = await apiRequest('/api/auth/users', {
       method: 'POST',
       body: JSON.stringify({ fullName, email, password, role })

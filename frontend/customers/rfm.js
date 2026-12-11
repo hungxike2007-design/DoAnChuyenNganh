@@ -72,6 +72,20 @@ const segmentConfig = {
     strategy: '✨ <b>Chiến lược Khách Mới:</b> Khách hàng mới có lần trải nghiệm đầu tiên. Hãy gọi điện hoặc nhắn tin hỏi thăm xem họ đã nhận được hàng chưa, hướng dẫn sử dụng chi tiết và tặng mã giảm giá 10% có thời hạn 7 ngày cho đơn hàng kế tiếp để hình thành thói quen mua sắm.',
     actionText: 'Tặng Mã Đơn 2',
     actionToast: 'Đã gửi mã giảm giá 10% cho đơn hàng tiếp theo tới'
+  },
+  'Lost': {
+    color: '#64748b', border: '#64748b', bg: '#f8fafc', badgeClass: 'badge-status cancelled', icon: 'fa-user-xmark',
+    title: 'Khách Hàng Đã Rời Bỏ (Lost)', desc: 'Lâu chưa quay lại và tần suất mua thấp',
+    goal: 'Mục tiêu: Xác định nguyên nhân và thử chiến dịch win-back có kiểm soát',
+    strategy: 'Ưu tiên khảo sát ngắn hoặc ưu đãi quay lại có giới hạn; theo dõi tỷ lệ phản hồi trước khi tăng ngân sách.',
+    actionText: 'Gửi Ưu Đãi', actionToast: 'Đã chuẩn bị ưu đãi quay lại cho'
+  },
+  'Need Attention': {
+    color: '#7c3aed', border: '#7c3aed', bg: '#f5f3ff', badgeClass: 'badge-dss', icon: 'fa-bell',
+    title: 'Cần Chăm Sóc (Need Attention)', desc: 'Hành vi mua chưa ổn định theo điểm RFM',
+    goal: 'Mục tiêu: Theo dõi thêm hành vi và tăng trải nghiệm khách hàng',
+    strategy: 'Gửi nội dung chăm sóc phù hợp và theo dõi giao dịch tiếp theo để cập nhật phân khúc.',
+    actionText: 'Chăm Sóc', actionToast: 'Đã ghi nhận khách hàng cần chăm sóc'
   }
 };
 document.addEventListener('DOMContentLoaded', async () => {

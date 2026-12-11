@@ -13,7 +13,7 @@ Các Endpoint:
 """
 
 from fastapi import APIRouter, Query, Depends, HTTPException, Request
-from pydantic import BaseModel
+from pydantic import BaseModel, Field, model_validator
 from typing import Any, Dict, List, Optional
 from backend.modules.dashboard.analytics_service import AnalyticsService
 from backend.modules.auth.auth_router import require_roles, get_current_user
@@ -129,8 +129,10 @@ def get_inventory_alerts(threshold: int = Query(40, ge=1, le=500), view_user_id:
 
 @router.get("/rfm")
 def get_customer_rfm(user: dict = Depends(get_current_user)):
-    target_user_id = None if user.get("role") == "admin" else int(user["sub"])
-    data = AnalyticsService.get_customer_segments(user_id=target_user_id)
+    from backend.modules.dashboard.advanced_service import customer_metrics
+    target_user_id = None if (user.get("role") or "").lower() in ("admin", "manager") else int(user["sub"])
+    data = customer_metrics(user_id=target_user_id)
+    data["topCustomers"] = data["customers"]
     return {"success": True, "data": data}
 
 
@@ -247,18 +249,24 @@ def get_orders(
 
 
 class OrderItemInput(BaseModel):
-    productId: Optional[int] = None
-    productName: Optional[str] = None
-    unitPrice: Optional[float] = None
-    quantity: int = 1
+    productId: Optional[int] = Field(default=None, gt=0)
+    productName: Optional[str] = Field(default=None, max_length=200)
+    unitPrice: Optional[float] = Field(default=None, gt=0, allow_inf_nan=False)
+    quantity: int = Field(default=1, ge=1, le=10000)
+
+    @model_validator(mode="after")
+    def require_product_reference(self):
+        if self.productId is None and not (self.productName or "").strip():
+            raise ValueError("Mỗi dòng hàng cần productId hoặc productName.")
+        return self
 
 
 class CreateOrderRequest(BaseModel):
-    channel: str
-    customerId: Optional[int] = 1
-    paymentMethod: Optional[str] = "COD"
-    discountAmount: Optional[float] = 0.0
-    items: List[OrderItemInput]
+    channel: str = Field(..., min_length=1, max_length=60)
+    customerId: Optional[int] = Field(default=1, gt=0)
+    paymentMethod: Optional[str] = Field(default="COD", max_length=60)
+    discountAmount: Optional[float] = Field(default=0.0, ge=0, allow_inf_nan=False)
+    items: List[OrderItemInput] = Field(..., min_length=1, max_length=100)
 
 
 class UpdateOrderStatusRequest(BaseModel):
@@ -279,8 +287,8 @@ class CustomerUpsertRequest(BaseModel):
 @router.post("/orders")
 def create_order(req: CreateOrderRequest, user: dict = Depends(get_current_user)):
     """Tạo đơn hàng mới (tự động gắn với tài khoản đang đăng nhập user_id, hỗ trợ cả tự nhập sản phẩm thủ công)."""
-    if not req.items:
-        raise HTTPException(status_code=400, detail="Đơn hàng phải có ít nhất 1 sản phẩm!")
+    if not req.channel.strip():
+        raise HTTPException(status_code=400, detail="Kênh bán hàng không được để trống.")
 
     import random
     from datetime import datetime
@@ -299,20 +307,27 @@ def create_order(req: CreateOrderRequest, user: dict = Depends(get_current_user)
             row = cursor.fetchone()
             return _normalize_row(row)
 
+        if req.customerId is not None and not _fetch_one("SELECT id FROM customers WHERE id = ?", (req.customerId,)):
+            raise HTTPException(status_code=404, detail="Không tìm thấy khách hàng đã chọn.")
+
         for item in req.items:
             prod_id = item.productId
-            quantity = item.quantity if item.quantity > 0 else 1
+            quantity = item.quantity
 
             if prod_id and prod_id > 0:
-                prod = _fetch_one("SELECT id, selling_price, cost_price, name, user_id FROM products WHERE id = ?", (prod_id,))
+                prod = _fetch_one("SELECT id, selling_price, cost_price, name, user_id, stock_quantity FROM products WHERE id = ?", (prod_id,))
                 if not prod:
                     raise HTTPException(status_code=404, detail=f"Không tìm thấy sản phẩm có ID {prod_id}")
                 if role not in ("admin", "manager") and prod.get("user_id") not in (None, user_id):
                     raise HTTPException(status_code=403, detail="Bạn chỉ có thể chọn sản phẩm thuộc kho hàng của chính mình.")
                 unit_price = float(item.unitPrice if item.unitPrice is not None else prod["selling_price"])
+                if unit_price <= 0:
+                    raise HTTPException(status_code=400, detail=f"Giá bán của sản phẩm '{prod['name']}' phải lớn hơn 0.")
                 cost_price = float(prod.get("cost_price") or unit_price * 0.7)
             else:
                 prod_name = (item.productName or "Sản phẩm đặt hàng").strip()
+                if not prod_name:
+                    raise HTTPException(status_code=400, detail="Tên sản phẩm tùy chỉnh không được để trống.")
                 unit_price = float(item.unitPrice if item.unitPrice is not None else 100000.0)
                 if unit_price <= 0:
                     unit_price = 100000.0
@@ -353,6 +368,18 @@ def create_order(req: CreateOrderRequest, user: dict = Depends(get_current_user)
                 "cost_price": cost_price,
                 "total_price": total_price
             })
+
+        # Validate aggregate quantities per SKU before changing stock, including duplicate lines.
+        requested_stock = {}
+        for line in items_data:
+            requested_stock[line["product_id"]] = requested_stock.get(line["product_id"], 0) + line["quantity"]
+        for product_id, requested_qty in requested_stock.items():
+            stock = _fetch_one("SELECT name, stock_quantity FROM products WHERE id = ?", (product_id,))
+            if not stock:
+                raise HTTPException(status_code=404, detail=f"Không tìm thấy sản phẩm ID {product_id}.")
+            available = int(stock.get("stock_quantity") or 0)
+            if requested_qty > available:
+                raise HTTPException(status_code=409, detail=f"Sản phẩm '{stock.get('name')}' chỉ còn {available}, không đủ {requested_qty}.")
 
         discount = float(req.discountAmount or 0.0)
         if discount < 0 or discount > total_amount:
@@ -415,6 +442,8 @@ def create_order(req: CreateOrderRequest, user: dict = Depends(get_current_user)
             }
         }
     except HTTPException:
+        try: conn.rollback()
+        except Exception: pass
         conn.close()
         raise
     except Exception as e:

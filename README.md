@@ -227,6 +227,29 @@ Hệ thống đã thiết lập sẵn 3 tài khoản đại diện cho các vai 
 | **Đơn hàng & Kho** | `GET` | `/api/products/` | Danh sách sản phẩm, tồn kho và danh mục |
 | | `POST` | `/api/import/orders` | Import dữ liệu đơn hàng từ file Excel/CSV |
 
+### Phân tích nâng cao
+
+Mở giao diện tại `/frontend/analytics/analytics.html` (liên kết từ Dashboard). API dưới đây áp dụng phạm vi dữ liệu theo vai trò: admin/manager xem toàn hệ thống; sales/user chỉ xem đơn hàng của mình.
+
+| Endpoint | Chức năng |
+|---|---|
+| `GET /api/analytics/period-comparison?period=month&year=2026&month=12` | So sánh doanh thu, lợi nhuận, số đơn và AOV với cùng kỳ năm trước; `period` nhận `month`, `quarter`, `year` (quý truyền qua `month=1..4`). |
+| `GET /api/analytics/breakdown?dimension=channel` | Phân tích theo `channel`, `category`, `city`, `employee`, `product`. |
+| `GET /api/analytics/pareto?entity=product` | Tỷ trọng tích lũy 80/20 theo sản phẩm hoặc khách hàng. |
+| `GET /api/analytics/customers` | Điểm RFM, tỷ lệ khách quay lại và CLV lịch sử bình quân. CLV là số liệu mô tả, không phải dự báo vòng đời tương lai. |
+| `GET /api/analytics/basket` | Luật kết hợp sản phẩm với support, confidence và lift. |
+| `GET /api/analytics/recommendations/{customer_id}` | Sản phẩm đồng mua phổ biến để gợi ý cho khách. |
+| `GET /api/analytics/forecast-evaluation` | Backtest trung bình trượt so với hồi quy tuyến tính, báo MAPE và MAE. MAPE bỏ qua ngày doanh thu bằng 0. |
+| `POST /api/analytics/what-if` | Mô phỏng doanh thu/lợi nhuận khi đổi giá (`{"price_change_pct": 5}`); chỉ gồm sản phẩm có đủ biến thiên giá lịch sử để ước lượng độ co giãn. |
+| `GET /api/analytics/revenue-alert?threshold=100000000&period=month` | Kiểm tra doanh thu tháng/năm hiện tại so với ngưỡng do người dùng nhập. |
+| `GET /api/analytics/marketing-budget?budget=50000000&months=6` | Gợi ý phân bổ ngân sách theo kênh từ lợi nhuận gộp và chi phí Ads lịch sử đã nhập ở báo cáo P&L. |
+| `GET /api/analytics/report.pdf` | Xuất báo cáo PDF, chỉ admin/manager. Cài `reportlab` theo `requirements.txt`; có thể đặt `REPORT_FONT` để chọn font Unicode tiếng Việt. |
+
+Trang quản trị `/frontend/users/users.html` cho admin tạo tài khoản bán hàng/quản lý, sửa họ tên và email nhân viên, đổi vai trò, khóa/mở tài khoản và xem doanh số gắn với từng tài khoản. Khi tạo đơn, API từ chối số lượng/giá không hợp lệ, khách không tồn tại, giảm giá vượt tổng tiền và số lượng lớn hơn tồn kho.
+
+Ước lượng co giãn và mô hình dự báo là công cụ hỗ trợ quyết định từ dữ liệu lịch sử; cần kiểm tra dữ liệu đủ dài và kết quả thực tế trước khi áp dụng giá hoặc ngân sách.
+Ngưỡng cảnh báo doanh thu được lưu trên trình duyệt theo tài khoản và được tự kiểm tra khi mở Dashboard, sau đó mỗi giờ khi Dashboard còn mở. Phân khúc RFM trên trang `/frontend/customers/customer-rfm.html` hiện dùng điểm theo phân vị trên tập khách hàng có đơn hoàn tất.
+
 ---
 
 ## 🔒 BẢO MẬT & QUY TẮC PUSH GITHUB
