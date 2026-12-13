@@ -202,6 +202,69 @@
         grid-template-columns: 1fr;
       }
     }
+
+    /* Align the campaign form, preview and history without letting form controls widen the grid. */
+    .studio-grid {
+      grid-template-columns: minmax(290px, 340px) minmax(0, 1fr) minmax(260px, 300px);
+      gap: 16px;
+      align-items: stretch;
+      width: 100%;
+    }
+    .studio-grid > * { min-width: 0; }
+    .studio-grid > .glass-card { width: 100%; }
+    .studio-grid > .glass-card:nth-child(2) {
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+    }
+    #studio-empty-state, #studio-loading-state, #studio-result-container { width: 100%; min-width: 0; }
+    #studio-empty-state { padding: 40px 24px !important; }
+    .form-group-custom { min-width: 0; margin-bottom: 14px; }
+    .form-label-custom { line-height: 1.4; }
+    .studio-grid input:not([type="radio"]),
+    .studio-grid select,
+    .studio-grid textarea {
+      display: block;
+      width: 100%;
+      min-width: 0;
+      max-width: 100%;
+      min-height: 40px;
+      padding: 9px 11px;
+      border: 1px solid #d7dbea;
+      border-radius: 8px;
+      background: #fff;
+      color: #20243a;
+      font: inherit;
+      font-size: 13px;
+    }
+    .studio-grid input:not([type="radio"]):focus,
+    .studio-grid select:focus,
+    .studio-grid textarea:focus {
+      border-color: #6558ef;
+      outline: 0;
+      box-shadow: 0 0 0 3px rgba(101,88,239,.13);
+    }
+    .product-details-grid, .product-details-grid > div { min-width: 0; }
+    .pill-radio-group { gap: 8px; }
+    .pill-radio-item, .pill-radio-box { min-width: 0; }
+    .pill-radio-box { min-height: 76px; justify-content: center; padding: 10px; }
+    .pill-radio-box b { line-height: 1.35; overflow-wrap: anywhere; }
+    .history-column-card { top: 12px !important; }
+    @media (max-width: 1180px) {
+      .studio-grid { grid-template-columns: minmax(0, 1fr); align-items: stretch; }
+      .studio-grid > .glass-card:nth-child(2) { min-height: 420px !important; }
+      .history-column-card { position: static !important; }
+    }
+    @media (max-width: 640px) {
+      .studio-grid { gap: 12px; }
+      .studio-grid > .glass-card:first-child,
+      .studio-grid > .glass-card:nth-child(2),
+      .history-column-card { padding: 16px !important; }
+      .product-details-grid { grid-template-columns: 1fr !important; }
+      .pill-radio-box { min-height: 68px; }
+      .studio-tabs { overflow-x: auto; }
+      .studio-tab-btn { flex: 0 0 auto; white-space: nowrap; }
+    }
   </style>
 </head>
 <body>
@@ -352,7 +415,7 @@
               <input type="text" id="input-product-name" class="input-field" placeholder="Ví dụ: Giày chạy bộ Air Cushion Pro" required>
             </div>
 
-            <div style="display:grid; grid-template-columns: 1fr 1fr; gap:12px;" class="form-group-custom">
+            <div class="form-group-custom product-details-grid" style="display:grid; grid-template-columns: 1fr 1fr; gap:12px;">
               <div>
                 <label class="form-label-custom">Danh mục:</label>
                 <input type="text" id="input-product-category" class="input-field" placeholder="Thời trang, Công nghệ...">
