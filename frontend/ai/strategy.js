@@ -347,10 +347,41 @@ async function viewHistoryItem(id) {
 }
 
 
-// Chuyển đổi Markdown cơ bản sang HTML đẹp mắt
+// Chuyển đổi Markdown cơ bản (bao gồm bảng) sang HTML đẹp mắt
 function renderMarkdown(text) {
   if (!text) return '';
-  return text
+
+  // Chuyển đổi bảng Markdown (| col | col |) thành HTML <table>
+  const lines = text.split(/\r?\n/);
+  const out = [];
+  let i = 0;
+  while (i < lines.length) {
+    const line = lines[i].trim();
+    if (line.startsWith('|') && line.endsWith('|') && i + 1 < lines.length && /^\|[\s:-]+\|/.test(lines[i + 1].trim())) {
+      const headers = line.slice(1, -1).split('|').map(c => c.trim());
+      i += 2; // bỏ qua dòng ngăn cách |---|---|
+      const rows = [];
+      while (i < lines.length && lines[i].trim().startsWith('|') && lines[i].trim().endsWith('|')) {
+        rows.push(lines[i].trim().slice(1, -1).split('|').map(c => c.trim()));
+        i++;
+      }
+      let tableHtml = '<div style="overflow-x:auto;margin:14px 0;"><table style="width:100%;border-collapse:collapse;font-size:13px;background:#fff;border:1px solid #e2e8f0;border-radius:8px;"><thead><tr style="background:#f8fafc;">';
+      headers.forEach(h => { tableHtml += `<th style="padding:9px 12px;text-align:left;border-bottom:1px solid #e2e8f0;color:#0f172a;font-weight:700;">${h}</th>`; });
+      tableHtml += '</tr></thead><tbody>';
+      rows.forEach(r => {
+        tableHtml += '<tr>';
+        r.forEach(c => { tableHtml += `<td style="padding:8px 12px;border-bottom:1px solid #f1f5f9;color:#334155;">${c}</td>`; });
+        tableHtml += '</tr>';
+      });
+      tableHtml += '</tbody></table></div>';
+      out.push(tableHtml);
+    } else {
+      out.push(lines[i]);
+      i++;
+    }
+  }
+
+  return out.join('\n')
     .replace(/^#### (.*$)/gim, '<h4>$1</h4>')
     .replace(/^### (.*$)/gim, '<h3>$1</h3>')
     .replace(/^## (.*$)/gim, '<h2>$1</h2>')
@@ -359,7 +390,7 @@ function renderMarkdown(text) {
     .replace(/^---\s*$/gm, '<hr style="border:none; border-top:1px solid rgba(148,163,184,0.15); margin:18px 0;">')
     .replace(/\*\*(.*?)\*\*/gim, '<strong>$1</strong>')
     .replace(/\*(.*?)\*/gim, '<em>$1</em>')
-    .replace(/^\> (.*$)/gim, '<blockquote style="border-left:3px solid var(--accent-cyan); padding-left:12px; margin:10px 0; color:#cbd5e1;">$1</blockquote>')
+    .replace(/^\> (.*$)/gim, '<blockquote style="border-left:3px solid var(--accent-cyan); padding-left:12px; margin:10px 0; color:#475569;">$1</blockquote>')
     .replace(/^- (.*$)/gim, '<li style="margin-bottom:4px; margin-left:18px;">$1</li>')
     .replace(/\n\n/gim, '<br><br>')
     .replace(/\n/gim, '<br>');
