@@ -241,7 +241,7 @@ function renderPivotChart(data) {
       plugins: {
         legend: {
           position: 'top',
-          labels: { font: { family: 'inherit', size: 12, weight: 600 } }
+          labels: { font: { size: 12, weight: 600 } }
         },
         tooltip: {
           callbacks: {
@@ -256,13 +256,13 @@ function renderPivotChart(data) {
       scales: {
         x: {
           grid: { display: false },
-          ticks: { font: { family: 'inherit', size: 12 } }
+          ticks: { font: { size: 12 } }
         },
         y: {
           beginAtZero: true,
           grid: { color: '#f1f5f9' },
           ticks: {
-            font: { family: 'inherit', size: 11 },
+            font: { size: 11 },
             callback: function(value) {
               if (value >= 1000000) return (value / 1000000).toFixed(1) + 'M';
               if (value >= 1000) return (value / 1000).toFixed(0) + 'k';
@@ -393,4 +393,3 @@ function formatMarkdownToHtml(md) {
   html = html.replace(/\n/g, '<br/>');
   return html;
 }
-

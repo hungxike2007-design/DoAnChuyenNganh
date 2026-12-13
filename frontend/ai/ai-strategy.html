@@ -3,11 +3,15 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Tối Ưu Chiến Lược Bán Hàng AI | Gemini Pro</title>
+  <title>Chiến lược bán hàng | AI Business Gemini</title>
+  <link rel="icon" href="/frontend/assets/brand.svg">
   <link rel="stylesheet" href="/frontend/assets/css/main.css">
   <link rel="stylesheet" href="/frontend/dashboard/dashboard.css">
   <link rel="stylesheet" href="/frontend/ai/ai.css">
-  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+  <link rel="stylesheet" href="/frontend/assets/icons/css/fontawesome.min.css">
+  <link rel="stylesheet" href="/frontend/assets/icons/css/solid.min.css">
+  <link rel="stylesheet" href="/frontend/assets/icons/css/regular.min.css">
+  <link rel="stylesheet" href="/frontend/assets/icons/css/brands.min.css">
   <script>
     (function() {
       const userStr = localStorage.getItem('dacn_user');
@@ -26,146 +30,38 @@
       }
     })();
   </script>
+  <link rel="stylesheet" href="/frontend/ai/revenue-ai.css">
 </head>
 <body>
   <div class="app-layout">
     
     <!-- SIDEBAR -->
     <!-- SIDEBAR ĐIỀU HƯỚNG (PHÂN NHÓM CHỨC NĂNG RÕ RÀNG) -->
-    <aside class="sidebar">
-      <div class="sidebar-header">
-        <div class="logo-badge">
-          <i class="fa-solid fa-chart-simple"></i>
-        </div>
-        <div class="logo-text">
-          <h2>REVENUE SYSTEM</h2>
-          <span>Business Portal</span>
-        </div>
-      </div>
-
-      <nav class="sidebar-nav">
-        <!-- NHÓM 1: BÁO CÁO & THỐNG KÊ -->
-        <div class="nav-group" id="nav-group-analytics">
-          <div class="nav-section-title">
-            <i class="fa-solid fa-chart-pie"></i> Báo Cáo & Thống Kê
-          </div>
-          <a href="/frontend/dashboard/dashboard.html" class="nav-link ">
-            <i class="fa-solid fa-chart-line"></i>
-            <span>Tổng Quan Doanh Thu</span>
-          </a>
-          <a href="/frontend/dashboard/pivot-table.html" class="nav-link ">
-            <i class="fa-solid fa-table-cells"></i>
-            <span>Phân Tích Đa Chiều</span>
-            <span class="badge-tag" style="background:#0284c7; color:#fff; font-size:10px; padding:2px 6px; border-radius:4px; margin-left:auto;">PIVOT</span>
-          </a>
-          <a href="/frontend/customers/customer-rfm.html" class="nav-link ">
-            <i class="fa-solid fa-users-viewfinder"></i>
-            <span>Phân Khúc Khách Hàng</span>
-          </a>
-          <a href="/frontend/financial/pnl-report.html" class="nav-link ">
-            <i class="fa-solid fa-file-invoice-dollar"></i>
-            <span>Báo Cáo P&L (Tài Chính)</span>
-          </a>
-        </div>
-
-        <!-- NHÓM 2: VẬN HÀNH & BÁN HÀNG -->
-        <div class="nav-group" id="nav-group-operations">
-          <div class="nav-section-title" id="title-operations">
-            <i class="fa-solid fa-cart-shopping"></i> Vận Hành & Bán Hàng
-          </div>
-          <a href="/frontend/orders/orders.html" class="nav-link ">
-            <i class="fa-solid fa-cart-flatbed"></i>
-            <span>Quản Lý Đơn Hàng</span>
-          </a>
-          <a href="/frontend/products/products.html" class="nav-link ">
-            <i class="fa-solid fa-boxes-stacked"></i>
-            <span>Kho Hàng & Sản Phẩm</span>
-          </a>
-        </div>
-
-        <!-- NHÓM 3: TRÍ TUỆ NHÂN TẠO (AI) -->
-        <div class="nav-group" id="nav-group-ai">
-          <div class="nav-section-title" id="title-ai">
-            <i class="fa-solid fa-wand-magic-sparkles"></i> Trí Tuệ Nhân Tạo (AI)
-          </div>
-          <a href="/frontend/ai/index.html" class="nav-link " data-exec-ai="true">
-            <i class="fa-solid fa-bullseye"></i>
-            <span>Lập Kế Hoạch Doanh Thu</span>
-            <span class="badge-tag badge-dss">DSS</span>
-          </a>
-          <a href="/frontend/ai/index.html" class="nav-link active" data-exec-ai="true">
-            <i class="fa-solid fa-lightbulb"></i>
-            <span>Chiến Lược Giá & Combo</span>
-            <span class="badge-tag badge-pro">PRO</span>
-          </a>
-                    <a href="/frontend/ai/index.html" class="nav-link ">
-            <i class="fa-solid fa-clapperboard"></i>
-            <span>AI Marketing Studio</span>
-            <span class="badge-tag badge-pro" style="background:#818cf8; color:#fff;">STUDIO</span>
-          </a>
-<a href="/frontend/ai/index.html" class="nav-link ">
-            <i class="fa-solid fa-comments"></i>
-            <span>Trợ Lý AI Doanh Nghiệp</span>
-            <span class="badge-tag badge-chat">COPILOT</span>
-          </a>
-        </div>
-
-        <!-- NHÓM 4: CẤU HÌNH HỆ THỐNG (CHỈ ADMIN) -->
-        <div class="nav-group" id="nav-group-admin" style="display:none;">
-          <div class="nav-section-title">
-            <i class="fa-solid fa-gear"></i> Cấu Hình Hệ Thống
-          </div>
-          <a href="/frontend/users/users.html" class="nav-link ">
-            <i class="fa-solid fa-users-gear"></i>
-            <span>Quản Trị Người Dùng</span>
-            <span class="badge-tag badge-admin">ADMIN</span>
-          </a>
-        </div>
-      </nav>
-
-      <div class="sidebar-footer">
-        <div class="user-snippet">
-          <div class="avatar-circle" id="sidebar-user-avatar">U</div>
-          <div class="user-meta">
-            <span class="name" id="sidebar-user-name">Đang tải...</span>
-            <span class="role" id="sidebar-user-role">...</span>
-          </div>
-        </div>
-        <button class="btn-logout" onclick="logout()" title="Đăng xuất">
-          <i class="fa-solid fa-arrow-right-from-bracket"></i>
-        </button>
-      </div>
-    </aside>
+    <aside class="sidebar" id="app-sidebar" aria-label="Điều hướng chính"></aside>
 
     <!-- KHU VỰC CHÍNH -->
     <main class="main-wrapper">
       <header class="top-navbar">
-        <div class="page-title">
-          <h1>Cố Vấn Chiến Lược Bán Hàng Thông Minh (Gemini AI)</h1>
-          <p>Tận dụng trí tuệ nhân tạo phân tích kho dữ liệu SQL và kiến tạo đột phá doanh thu</p>
-        </div>
+        <div class="page-title"><h1>AI Business Gemini</h1></div>
       </header>
+      <nav class="ai-tools" aria-label="Công cụ kinh doanh"></nav>
 
       <div class="content-body">
         
         <!-- HERO CARD -->
         <div class="glass-card ai-hero-card">
           <div class="ai-hero-content">
-            <span class="ai-badge"><i class="fa-solid fa-sparkles"></i> Google Gemini Intelligence</span>
-            <h2>Tối Ưu Hóa Tăng Trưởng Doanh Số</h2>
-            <p>
-              AI tự động đọc dữ liệu 60 ngày gần nhất (doanh thu, lợi nhuận, giỏ hàng, tốc độ quay vòng tồn kho) 
-              để đưa ra các đề xuất hành động cụ thể, dự báo rủi ro và các kịch bản định giá linh hoạt.
-            </p>
-            <div class="ai-actions-row">
+            <h2>Hiệu quả bán hàng</h2>
+            <p>Phân tích doanh thu, lợi nhuận và tồn kho trong 60 ngày gần nhất.</p>
+            <div class="ai-actions-row action-row">
               <button id="btn-ai-summary" class="btn btn-ai">
-                <i class="fa-solid fa-file-invoice-dollar"></i> Phân Tích & Tóm Tắt Hiệu Suất
+                <i class="fa-solid fa-file-invoice-dollar"></i> <span>Phân tích<span class="wide-label"> hiệu quả</span></span>
               </button>
               <button id="btn-ai-pricing" class="btn btn-secondary">
-                <i class="fa-solid fa-tags"></i> Đề Xuất Giá Động & Combo Xả Kho
+                <i class="fa-solid fa-tags"></i> <span>Giá và combo</span>
               </button>
-              <a href="/frontend/ai/revenue-planner.html" class="btn btn-primary" style="background: linear-gradient(135deg, #0ea5e9, #3b82f6); border: none; text-decoration: none; display: inline-flex; align-items: center; gap: 8px;">
-                <i class="fa-solid fa-bullseye"></i> Mở Phân Hệ Lập Kế Hoạch Doanh Thu (DSS)
+              <a href="/frontend/ai/revenue-planner.html" class="btn btn-secondary">
+                <i class="fa-solid fa-bullseye"></i> Lập kế hoạch
               </a>
             </div>
           </div>
@@ -175,19 +71,16 @@
         <div class="glass-card goal-planner-card" id="goal-planner-section">
           <div class="planner-header">
             <div class="planner-title-group">
-              <span class="badge-tag" style="background: #eff6ff; color: #2563eb; border: 1px solid #bfdbfe;">
-                <i class="fa-solid fa-crosshairs"></i> Hỗ Trợ Ra Quyết Định (DSS)
-              </span>
-              <h2>Lập Kế Hoạch Phân Bổ Mục Tiêu Doanh Thu</h2>
-              <p>Thiết lập chỉ tiêu tăng trưởng mong muốn. Gemini AI sẽ tự động phân rã hạn mức (Quota) theo 4 kênh bán lẻ, giỏ hàng AOV và vạch ra lộ trình hành động 4 tuần.</p>
+              <h2>Mục tiêu doanh thu</h2>
+              <p>Phân bổ doanh thu theo kênh bán và lập kế hoạch hành động.</p>
             </div>
             <div class="baseline-badge-box">
               <div class="baseline-item">
-                <span class="lbl"><i class="fa-solid fa-database"></i> Doanh thu cơ sở (30 ngày):</span>
+                <span class="lbl"><i class="fa-solid fa-database"></i> Doanh thu <span id="baseline-days">30</span> ngày</span>
                 <strong id="plan-baseline-rev" class="val">Đang tải...</strong>
               </div>
               <div class="baseline-item">
-                <span class="lbl"><i class="fa-solid fa-receipt"></i> AOV thực tế hiện tại:</span>
+                <span class="lbl"><i class="fa-solid fa-receipt"></i> Trung bình mỗi đơn</span>
                 <strong id="plan-baseline-aov" class="val">Đang tải...</strong>
               </div>
             </div>
@@ -196,36 +89,38 @@
           <!-- FORM THIẾT LẬP MỤC TIÊU -->
           <div class="planner-control-grid">
             <div class="target-input-col">
-              <label class="control-label" for="target-revenue-input"><i class="fa-solid fa-sack-dollar"></i> Nhập Doanh Thu Mục Tiêu (VNĐ):</label>
+              <label class="control-label" for="target-revenue-input"><i class="fa-solid fa-sack-dollar"></i> Doanh thu mục tiêu</label>
               <div class="input-with-action">
-                <input type="text" id="target-revenue-input" class="planner-input" placeholder="Ví dụ: 250,000,000">
+                <input type="text" inputmode="numeric" id="target-revenue-input" class="planner-input" placeholder="Nhập số tiền">
                 <span class="currency-tag">VNĐ</span>
               </div>
             </div>
 
             <div class="target-period-col">
-              <label class="control-label" for="target-period-select"><i class="fa-regular fa-calendar-check"></i> Chu Kỳ Kế Hoạch:</label>
+              <label class="control-label" for="target-period-select"><i class="fa-regular fa-calendar-check"></i> Kỳ kế hoạch</label>
               <select id="target-period-select" class="planner-select">
-                <option value="30" selected>30 Ngày Tới (Tháng tới)</option>
-                <option value="60">60 Ngày Tới (2 Tháng tới)</option>
-                <option value="90">90 Ngày Tới (Quý tới)</option>
+                <option value="30" selected>30 ngày tới</option>
+                <option value="60">60 ngày tới</option>
+                <option value="90">90 ngày tới</option>
               </select>
             </div>
           </div>
 
           <!-- CÁC NÚT CHỌN NHANH PRESET MỨC TĂNG TRƯỞNG -->
+          <div class="goal-actions action-row">
           <div class="growth-presets-row">
-            <span class="preset-label">Gợi ý tăng trưởng:</span>
-            <button type="button" class="btn-preset" data-growth="10">+10% (Tăng trưởng nhẹ)</button>
-            <button type="button" class="btn-preset active" data-growth="20">+20% (Mục tiêu chuẩn)</button>
-            <button type="button" class="btn-preset" data-growth="30">+30% (Bứt phá doanh số)</button>
-            <button type="button" class="btn-preset" data-growth="50">+50% (Mục tiêu thách thức)</button>
+            <span class="preset-label">Tăng trưởng</span>
+            <button type="button" class="btn-preset" data-growth="10">+10%</button>
+            <button type="button" class="btn-preset active" data-growth="20">+20%</button>
+            <button type="button" class="btn-preset" data-growth="30">+30%</button>
+            <button type="button" class="btn-preset" data-growth="50">+50%</button>
           </div>
 
           <div class="planner-action-bar">
             <button id="btn-run-goal-plan" class="btn btn-ai btn-lg">
-              <i class="fa-solid fa-wand-magic-sparkles"></i> Phân Bổ Mục Tiêu Bằng Gemini AI
+              <i class="fa-solid fa-chart-line"></i> <span>Phân bổ<span class="wide-label"> mục tiêu</span></span>
             </button>
+          </div>
           </div>
 
           <!-- CONTAINER HIỂN THỊ KẾT QUẢ PHÂN BỔ MỤC TIÊU (Ẩn ban đầu, hiện sau khi chạy) -->
@@ -234,8 +129,8 @@
 
             <div class="plan-header-summary">
               <div>
-                <span class="plan-badge-ai"><i class="fa-solid fa-sparkles"></i> Kết Quả Phân Rã Từ Gemini AI</span>
-                <h3 id="plan-result-headline" style="color: #fff; font-size: 20px; margin-top: 4px;">Kế Hoạch Doanh Thu: 250.000.000 VNĐ</h3>
+                <span class="plan-badge-ai"><i class="fa-solid fa-chart-simple"></i> Kết Quả Phân Rã Từ Gemini AI</span>
+                <h3 id="plan-result-headline" style="color: #17243a; font-size: 20px; margin-top: 4px;">Kế Hoạch Doanh Thu: 250.000.000 VNĐ</h3>
               </div>
               <div id="plan-growth-badge" class="plan-growth-pill">+20% TĂNG TRƯỞNG</div>
             </div>
@@ -305,7 +200,7 @@
         <div id="ai-result-box" class="ai-result-box">
           <div class="ai-result-header">
             <h3 id="ai-result-title">
-              <i class="fa-solid fa-robot" style="color:var(--accent-secondary);"></i>
+              <i class="fa-solid fa-comments" style="color:var(--accent-secondary);"></i>
               Kết Quả Khuyến Nghị Chiến Lược
             </h3>
             <span id="ai-model-badge" class="badge-tag badge-success">Google Gemini</span>
@@ -319,7 +214,7 @@
         <div class="glass-card data-table-card">
           <h3 style="margin-bottom:16px;">
             <i class="fa-solid fa-clock-rotate-left" style="color:var(--accent-cyan); margin-right:8px;"></i>
-            Lịch Sử Đề Xuất Chiến Lược Gần Nhất
+            Báo cáo gần đây
           </h3>
           <div id="strategy-history-list">
             <!-- Render động từ JS -->
@@ -332,6 +227,7 @@
 
   <div id="toast-container"></div>
 
+  <script src="/frontend/ai/goal-input.js"></script>
   <script src="/frontend/assets/js/api.js"></script>
   <script src="/frontend/ai/strategy.js"></script>
 </body>

@@ -4,110 +4,14 @@
  * ==============================================================================
  */
 
-let currentBaseline = {
-  baselineRevenue: 0,
-  baselineAov: 0,
-  baselineOrders: 0,
-  channels: []
-};
-
-document.addEventListener('DOMContentLoaded', async () => {
-  if (!checkPageRole(['admin', 'manager'])) return;
-
+document.addEventListener('DOMContentLoaded', () => {
+  if (!checkPageRole(['admin','manager'])) return;
+  setupGoalInput('/api/ai/planning-baseline', 'plan-baseline-rev', 'plan-baseline-aov');
+  bindAnalysis('btn-ai-summary', () => generateStrategy('/api/ai/executive-summary', 'Hiệu quả bán hàng'));
+  bindAnalysis('btn-ai-pricing', () => generateStrategy('/api/ai/strategy', 'Đề xuất giá và combo'));
+  bindAnalysis('btn-run-goal-plan', executeRevenuePlan);
   loadStrategyHistory();
-  await initGoalPlanner();
-
-  const btnSummary = document.getElementById('btn-ai-summary');
-  const btnPricing = document.getElementById('btn-ai-pricing');
-
-  if (btnSummary) {
-    btnSummary.addEventListener('click', async () => {
-      await generateStrategy('/api/ai/executive-summary', 'Bản Tóm Tắt & Phân Tích Hiệu Suất Kinh Doanh');
-    });
-  }
-
-  if (btnPricing) {
-    btnPricing.addEventListener('click', async () => {
-      await generateStrategy('/api/ai/strategy', 'Chiến Lược Giá Động (Dynamic Pricing) & Combo Xả Hàng');
-    });
-  }
 });
-
-/* ==============================================================================
-   PHÂN HỆ LẬP KẾ HOẠCH PHÂN BỔ MỤC TIÊU DOANH THU (GOAL PLANNER)
-   ============================================================================== */
-async function initGoalPlanner() {
-  const baselineRevEl = document.getElementById('plan-baseline-rev');
-  const baselineAovEl = document.getElementById('plan-baseline-aov');
-  const targetInput = document.getElementById('target-revenue-input');
-  const periodSelect = document.getElementById('target-period-select');
-  const btnRunPlan = document.getElementById('btn-run-goal-plan');
-  const presetButtons = document.querySelectorAll('.btn-preset');
-
-  try {
-    const res = await apiRequest('/api/ai/planning-baseline?days=30');
-    if (res.success && res.data) {
-      currentBaseline = res.data;
-      const bRev = currentBaseline.baselineRevenue || 0;
-      const bAov = currentBaseline.baselineAov || 0;
-
-      if (baselineRevEl) baselineRevEl.textContent = formatVND(bRev);
-      if (baselineAovEl) baselineAovEl.textContent = formatVND(bAov);
-
-      // Mặc định đề xuất mức +20% tăng trưởng làm tròn đẹp
-      const defaultGrowth = 20;
-      const defaultTarget = bRev > 0 
-        ? Math.round((bRev * 1.2) / 1000000) * 1000000 
-        : 250000000;
-      
-      if (targetInput) {
-        targetInput.value = formatNumberDisplay(defaultTarget);
-      }
-    }
-  } catch (err) {
-    console.warn('Không thể tải baseline doanh thu:', err);
-    if (baselineRevEl) baselineRevEl.textContent = '180.000.000 ₫ (Mẫu)';
-    if (baselineAovEl) baselineAovEl.textContent = '350.000 ₫ (Mẫu)';
-    if (targetInput) targetInput.value = '220.000.000';
-  }
-
-  // Bắt sự kiện chọn nút Preset tăng trưởng (+10%, +20%, +30%, +50%)
-  presetButtons.forEach(btn => {
-    btn.addEventListener('click', () => {
-      presetButtons.forEach(b => b.classList.remove('active'));
-      btn.classList.add('active');
-
-      const growthPct = parseFloat(btn.dataset.growth) || 20;
-      const base = currentBaseline.baselineRevenue > 0 ? currentBaseline.baselineRevenue : 180000000;
-      const calculated = Math.round((base * (1 + growthPct / 100)) / 500000) * 500000;
-
-      if (targetInput) {
-        targetInput.value = formatNumberDisplay(calculated);
-      }
-    });
-  });
-
-  // Tự động định dạng dấu chấm phân cách hàng nghìn khi người dùng gõ
-  if (targetInput) {
-    targetInput.addEventListener('input', (e) => {
-      const raw = e.target.value.replace(/\D/g, '');
-      if (!raw) {
-        e.target.value = '';
-        return;
-      }
-      e.target.value = formatNumberDisplay(parseInt(raw, 10));
-      // Bỏ active của các preset nếu người dùng nhập số tùy ý
-      presetButtons.forEach(b => b.classList.remove('active'));
-    });
-  }
-
-  // Nút chạy Gemini AI phân rã mục tiêu
-  if (btnRunPlan) {
-    btnRunPlan.addEventListener('click', async () => {
-      await executeRevenuePlan();
-    });
-  }
-}
 
 async function executeRevenuePlan() {
   const targetInput = document.getElementById('target-revenue-input');
@@ -132,7 +36,7 @@ async function executeRevenuePlan() {
     // Đổi thông điệp loading chuyên nghiệp
     const loadingTitle = loadingEl.querySelector('h3');
     const loadingDesc = loadingEl.querySelector('p');
-    if (loadingTitle) loadingTitle.textContent = 'Gemini AI Đang Phân Rã Mục Tiêu Doanh Thu...';
+    if (loadingTitle) loadingTitle.textContent = 'Đang lập kế hoạch…';
     if (loadingDesc) loadingDesc.textContent = 'Đang tính toán hạn mức cho 4 kênh bán lẻ, giỏ hàng AOV và lập lộ trình 4 tuần.';
     loadingEl.style.display = 'block';
 
@@ -165,12 +69,12 @@ function renderGoalPlanResults(plan) {
   // 1. Tiêu đề và Growth Pill
   const headline = document.getElementById('plan-result-headline');
   const growthBadge = document.getElementById('plan-growth-badge');
-  if (headline) headline.textContent = `Kế Hoạch Doanh Thu: ${formatVND(plan.targetRevenue)}`;
+  if (headline) headline.textContent = `Mục tiêu ${formatVND(plan.targetRevenue)}`;
   if (growthBadge) {
     growthBadge.textContent = `${plan.growthRate >= 0 ? '+' : ''}${plan.growthRate}% TĂNG TRƯỞNG`;
-    growthBadge.style.background = plan.growthRate >= 0 
-      ? 'linear-gradient(135deg, #10b981, #059669)' 
-      : 'linear-gradient(135deg, #f59e0b, #d97706)';
+    growthBadge.style.background = plan.growthRate >= 0
+      ? '#047857'
+      : '#995209';
   }
 
   // 2. 4 Thẻ KPI định lượng
@@ -200,6 +104,10 @@ function renderChannelQuotaCards(channels) {
   const container = document.getElementById('plan-channel-cards');
   if (!container) return;
 
+  if (!channels.length) {
+    container.textContent = 'Chưa có doanh thu để phân bổ theo kênh.';
+    return;
+  }
   const channelMeta = {
     'Shopee': { icon: 'fa-solid fa-bag-shopping', color: '#f97316', bg: 'rgba(249, 115, 22, 0.15)' },
     'TikTok Shop': { icon: 'fa-brands fa-tiktok', color: '#ec4899', bg: 'rgba(236, 72, 153, 0.15)' },
@@ -216,10 +124,10 @@ function renderChannelQuotaCards(channels) {
         <div class="channel-top-row">
           <div class="channel-name">
             <i class="${meta.icon}" style="color:${meta.color};"></i>
-            <span>${ch.channel}</span>
+            <span>${escapeHtml(ch.channel)}</span>
           </div>
           <span class="channel-share-badge" style="color:${meta.color}; background:${meta.bg};">
-            ${pct}% Quota
+            ${pct}%
           </span>
         </div>
         <div class="channel-numbers">
@@ -229,7 +137,7 @@ function renderChannelQuotaCards(channels) {
           </div>
           <div style="text-align:right;">
             <div style="font-size:11px; color:var(--text-muted); margin-bottom:2px;">Chỉ tiêu đơn hàng:</div>
-            <div style="font-size:14px; font-weight:700; color:#34d399; font-family:var(--font-mono);">${ch.targetOrders} đơn</div>
+            <div style="font-size:14px; font-weight:700; color:#047857; font-family:var(--font-body);">${ch.targetOrders} đơn</div>
           </div>
         </div>
         <div class="quota-progress-bar">
@@ -240,14 +148,6 @@ function renderChannelQuotaCards(channels) {
   }).join('');
 }
 
-function formatNumberDisplay(num) {
-  if (isNaN(num) || num === null) return '0';
-  return num.toString().replace(/\B(?=(\d{3})+(?!\d))/g, '.');
-}
-
-/* ==============================================================================
-   CHIẾN LƯỢC TỔNG THỂ & LỊCH SỬ BÁO CÁO
-   ============================================================================== */
 async function generateStrategy(endpoint, title) {
   const loadingEl = document.getElementById('ai-loading');
   const resultBox = document.getElementById('ai-result-box');
@@ -262,7 +162,7 @@ async function generateStrategy(endpoint, title) {
 
     const loadingTitle = loadingEl.querySelector('h3');
     const loadingDesc = loadingEl.querySelector('p');
-    if (loadingTitle) loadingTitle.textContent = 'Gemini AI Đang Phân Tích Dữ Liệu SQL...';
+    if (loadingTitle) loadingTitle.textContent = 'Đang phân tích dữ liệu…';
     if (loadingDesc) loadingDesc.textContent = 'Đang tính toán ma trận tương quan doanh số, chu kỳ tồn kho và xây dựng kịch bản tối ưu.';
     loadingEl.style.display = 'block';
 
@@ -271,10 +171,10 @@ async function generateStrategy(endpoint, title) {
     if (res.success && res.data) {
       resultTitle.textContent = title;
       resultContent.innerHTML = renderMarkdown(res.data.content);
-      
+
       if (modelBadge) {
-        modelBadge.textContent = res.data.isLiveAI 
-          ? `Google Gemini (${res.data.model})` 
+        modelBadge.textContent = res.data.isLiveAI
+          ? `Google Gemini (${res.data.model})`
           : 'Chế độ Demo (Chưa gán key)';
         modelBadge.className = res.data.isLiveAI ? 'badge-tag badge-success' : 'badge-tag badge-warning';
       }
@@ -308,12 +208,12 @@ async function loadStrategyHistory() {
           <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
             <div class="history-item-title">
               <i class="fa-solid ${item.strategy_type === 'goal_plan' ? 'fa-bullseye' : item.strategy_type === 'pricing' ? 'fa-tags' : 'fa-file-invoice-dollar'}" style="color:var(--accent-primary);"></i>
-              <span>${item.title}</span>
+              <span>${escapeHtml(item.title)}</span>
             </div>
-            <span class="history-item-date">${item.created_at || ''}</span>
+            <span class="history-item-date">${escapeHtml(item.created_at || '')}</span>
           </div>
           <div class="history-item-desc" style="display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden;">
-            ${(item.ai_response || '').replace(/[#*`]/g, '')}
+            ${escapeHtml((item.ai_response || '').replace(/[#*`]/g, ''))}
           </div>
         </div>
       `).join('');
@@ -336,7 +236,7 @@ async function viewHistoryItem(id) {
       const planContainer = document.getElementById('plan-result-container');
 
       if (planContainer) planContainer.style.display = 'none';
-      resultTitle.innerHTML = `<i class="fa-solid ${item.strategy_type === 'goal_plan' ? 'fa-bullseye text-cyan' : item.strategy_type === 'pricing' ? 'fa-tags text-purple' : 'fa-file-invoice-dollar text-emerald'}"></i> ${item.title}`;
+      resultTitle.innerHTML = `<i class="fa-solid ${item.strategy_type === 'goal_plan' ? 'fa-bullseye text-cyan' : item.strategy_type === 'pricing' ? 'fa-tags text-purple' : 'fa-file-invoice-dollar text-emerald'}"></i> ${escapeHtml(item.title)}`;
       resultContent.innerHTML = renderMarkdown(item.ai_response);
       resultBox.style.display = 'block';
       resultBox.scrollIntoView({ behavior: 'smooth', block: 'start' });
@@ -350,18 +250,17 @@ async function viewHistoryItem(id) {
 // Chuyển đổi Markdown cơ bản sang HTML đẹp mắt
 function renderMarkdown(text) {
   if (!text) return '';
-  return text
+  return escapeHtml(text)
     .replace(/^#### (.*$)/gim, '<h4>$1</h4>')
     .replace(/^### (.*$)/gim, '<h3>$1</h3>')
     .replace(/^## (.*$)/gim, '<h2>$1</h2>')
     .replace(/^# (.*$)/gim, '<h1>$1</h1>')
-    .replace(/#{1,6}\s*/g, '')
+
     .replace(/^---\s*$/gm, '<hr style="border:none; border-top:1px solid rgba(148,163,184,0.15); margin:18px 0;">')
     .replace(/\*\*(.*?)\*\*/gim, '<strong>$1</strong>')
     .replace(/\*(.*?)\*/gim, '<em>$1</em>')
-    .replace(/^\> (.*$)/gim, '<blockquote style="border-left:3px solid var(--accent-cyan); padding-left:12px; margin:10px 0; color:#cbd5e1;">$1</blockquote>')
+    .replace(/^&gt; (.*$)/gim, '<blockquote style="border-left:3px solid var(--accent-cyan); padding-left:12px; margin:10px 0; color:#475569;">$1</blockquote>')
     .replace(/^- (.*$)/gim, '<li style="margin-bottom:4px; margin-left:18px;">$1</li>')
     .replace(/\n\n/gim, '<br><br>')
     .replace(/\n/gim, '<br>');
 }
-

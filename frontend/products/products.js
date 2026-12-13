@@ -151,7 +151,7 @@ function renderProductsTable(products) {
       // Giao diện Nhân Viên / User: CHỈ THẤY GIÁ BÁN NIÊM YẾT VÀ TỒN KHO (Giá vốn & Biên lãi được bảo mật)
       return `
         <tr>
-          <td style="font-weight:700; color:#2563eb !important; font-family:monospace; font-size:13px;">
+          <td style="font-weight:700; color:#2563eb !important; font-family:var(--font-body); font-size:13px;">
             ${escapeHtml(p.sku)}
           </td>
           <td>
@@ -185,7 +185,7 @@ function renderProductsTable(products) {
     const margin = p.selling_price > 0 ? (((p.selling_price - p.cost_price) / p.selling_price) * 100).toFixed(1) : 0;
     return `
       <tr>
-        <td style="font-weight:700; color:#2563eb !important; font-family:monospace; font-size:13px;">
+        <td style="font-weight:700; color:#2563eb !important; font-family:var(--font-body); font-size:13px;">
           ${escapeHtml(p.sku)}
         </td>
         <td>
@@ -216,7 +216,7 @@ function renderProductsTable(products) {
               <i class="fa-solid fa-trash-can" style="color:#dc2626;"></i>
             </button>
             <a href="/frontend/ai/ai-strategy.html" class="link-highlight" style="font-size:12px; font-weight:600; color:#2563eb !important; margin-left:4px;">
-              AI <i class="fa-solid fa-sparkles"></i>
+              AI <i class="fa-solid fa-chart-simple"></i>
             </a>
           </div>
         </td>

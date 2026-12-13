@@ -51,6 +51,7 @@ function startAccountStatusPolling() {
     checking = true;
     try {
       const response = await fetch('/api/auth/me', { credentials: 'same-origin', cache: 'no-store' });
+      if (response.status === 401) return expireSession();
       if (response.status === 403) {
         const data = await response.json().catch(() => ({}));
         if (data.detail?.code === 'ACCOUNT_LOCKED') await handleLockedAccount();
@@ -86,10 +87,7 @@ async function apiRequest(endpoint, options = {}) {
         handleLockedAccount();
         throw new Error(detail.message || 'Tài khoản của bạn đã bị khóa.');
       }
-      if (response.status === 401 || response.status === 403) {
-        // Token hết hạn hoặc không có quyền
-        console.warn('Phiên đăng nhập hết hạn hoặc không hợp lệ.');
-      }
+      if (response.status === 401) expireSession();
       throw new Error((typeof detail === 'string' ? detail : detail?.message) || data.message || `Lỗi HTTP ${response.status}`);
     }
 
@@ -110,6 +108,7 @@ function showToast(message, type = 'info') {
   }
 
   const toast = document.createElement('div');
+  toast.setAttribute('role', type === 'error' ? 'alert' : 'status');
   toast.className = `toast ${type}`;
   const row = document.createElement('div');
   row.style.cssText = 'display:flex; align-items:center; gap:8px;';
@@ -201,6 +200,7 @@ function showConfirmModal({
     });
 
     const cleanup = () => {
+      window.removeEventListener('keydown', handleKey);
       overlay.style.opacity = '0';
       const box = overlay.querySelector('div');
       if (box) box.style.transform = 'scale(0.96)';
@@ -317,111 +317,6 @@ function checkPageRole(allowedRoles = []) {
   return true;
 }
 
-// Cập nhật thông tin tài khoản và điều chỉnh Sidebar linh hoạt theo Role
-// Cập nhật thông tin tài khoản và điều chỉnh Sidebar linh hoạt theo Role
-// Cập nhật thông tin tài khoản và điều chỉnh Sidebar linh hoạt theo Role
-function renderSidebarUser() {
-  const user = getUser();
-  const nameEl = document.getElementById('sidebar-user-name');
-  const roleEl = document.getElementById('sidebar-user-role');
-  const avatarEl = document.getElementById('sidebar-user-avatar');
-
-  if (!user) return;
-
-  const role = (user.role || 'user').toLowerCase();
-  const isStaff = (role === 'sales' || role === 'user');
-
-  if (nameEl) nameEl.textContent = user.fullName || user.name || (role === 'sales' ? 'Nhân Viên Bán Hàng' : role === 'user' ? 'Khách Hàng' : 'Quản Lý');
-  if (roleEl) {
-    if (role === 'admin') roleEl.textContent = 'ADMIN';
-    else if (role === 'manager') roleEl.textContent = 'MANAGER';
-    else if (role === 'sales') roleEl.textContent = 'SALES';
-    else roleEl.textContent = 'USER';
-  }
-  if (avatarEl) avatarEl.textContent = (user.fullName || user.name || (role === 'sales' ? 'S' : role === 'user' ? 'U' : 'A')).charAt(0).toUpperCase();
-
-  // Đổi màu avatar theo Role (Màu đơn sắc dịu mắt)
-  if (avatarEl) {
-    if (role === 'admin') avatarEl.style.background = '#4f46e5';
-    else if (role === 'manager') avatarEl.style.background = '#2563eb';
-    else if (role === 'sales') avatarEl.style.background = '#059669';
-    else avatarEl.style.background = '#0284c7';
-  }
-
-  // PHÂN QUYỀN HIỂN THỊ MENU SIDEBAR THEO 4 NHÓM CHỨC NĂNG
-  const groupAnalytics = document.getElementById('nav-group-analytics');
-  const groupOperations = document.getElementById('nav-group-operations');
-  const groupAi = document.getElementById('nav-group-ai');
-  const groupAdmin = document.getElementById('nav-group-admin');
-  const titleOperations = document.getElementById('title-operations');
-  const titleAi = document.getElementById('title-ai');
-
-  if (role === 'user' || role === 'sales') {
-    // 1. TÀI KHOẢN NGƯỜI KINH DOANH ĐỘC LẬP (USER / SALES MERCHANT):
-    // Được sử dụng đầy đủ các tính năng chính: Dashboard cá nhân, Kho hàng, Đơn hàng, Kế hoạch AI, Copilot
-    if (groupAnalytics) {
-      groupAnalytics.style.display = 'block';
-      // Chỉ ẩn RFM toàn hệ thống
-      document.querySelectorAll('a[href*="customer-rfm.html"]').forEach(el => el.style.display = 'none');
-    }
-
-    if (titleOperations) {
-      titleOperations.innerHTML = '<i class="fa-solid fa-cart-shopping"></i> Vận Hành & Bán Hàng';
-    }
-
-    // Mở kho hàng riêng của User
-    document.querySelectorAll('a[href*="products.html"]').forEach(el => el.style.display = 'flex');
-
-    // Mở Lập Kế Hoạch Doanh Thu AI (DSS) cho User, chỉ ẩn Chiến lược giá PRO (ai-strategy)
-    document.querySelectorAll('a[href*="revenue-planner.html"]').forEach(el => el.style.display = 'flex');
-    document.querySelectorAll('a[href*="ai-strategy.html"]').forEach(el => el.style.display = 'none');
-
-    if (titleAi) {
-      titleAi.innerHTML = '<i class="fa-solid fa-wand-magic-sparkles"></i> Trí Tuệ Nhân Tạo (AI)';
-    }
-
-    if (groupAdmin) groupAdmin.style.display = 'none';
-  } else {
-    // 2. ADMIN & MANAGER: Quản trị toàn bộ
-    if (groupAnalytics) groupAnalytics.style.display = 'block';
-    document.querySelectorAll('.nav-link').forEach(el => el.style.display = 'flex');
-
-    if (groupAdmin) {
-      groupAdmin.style.display = (role === 'admin') ? 'block' : 'none';
-    }
-  }
-
-  // Fallback an toàn bằng duyệt URL
-  const navContainer = document.querySelector('.sidebar-nav');
-  if (navContainer) {
-    if (role === 'user' || role === 'sales') {
-      const userForbidden = ['customer-rfm.html', 'ai-strategy.html', 'users.html'];
-      navContainer.querySelectorAll('.nav-link').forEach(link => {
-        const href = link.getAttribute('href') || '';
-        if (userForbidden.some(kw => href.includes(kw))) {
-          link.style.display = 'none';
-        }
-      });
-    }
-  }
-
-  // Gắn nút Đổi Mật Khẩu gọn ngay cạnh nút Đăng xuất trong sidebar-footer dùng chung
-  const footer = document.querySelector('.sidebar-footer');
-  if (footer && !document.getElementById('btn-open-change-password')) {
-    const btnPwd = document.createElement('button');
-    btnPwd.id = 'btn-open-change-password';
-    btnPwd.type = 'button';
-    btnPwd.className = 'btn-logout';
-    btnPwd.title = 'Đổi mật khẩu';
-    btnPwd.style.marginRight = '6px';
-    btnPwd.innerHTML = '<i class="fa-solid fa-key"></i>';
-    btnPwd.addEventListener('click', openChangePasswordModal);
-    const logoutBtn = footer.querySelector('button[onclick*="logout"]');
-    if (logoutBtn) footer.insertBefore(btnPwd, logoutBtn);
-    else footer.appendChild(btnPwd);
-  }
-}
-
 function openChangePasswordModal() {
   document.getElementById('change-password-modal-wrapper')?.remove();
   const overlay = document.createElement('div');
@@ -482,16 +377,97 @@ function openChangePasswordModal() {
   });
 }
 
-document.addEventListener('DOMContentLoaded', () => {
-  renderSidebarUser();
-  startAccountStatusPolling();
-  const aiGroup = document.getElementById('nav-group-ai');
-  if (aiGroup) {
-    const sectionTitle = aiGroup.querySelector('.nav-section-title');
-    const aiLink = document.createElement('a');
-    aiLink.href = '/frontend/ai/index.html';
-    aiLink.className = `nav-link${location.pathname.startsWith('/frontend/ai/') ? ' active' : ''}`;
-    aiLink.innerHTML = '<i class="fa-solid fa-brain"></i><span>REVENUE SYSTEM AI</span>';
-    aiGroup.replaceChildren(...[sectionTitle, aiLink].filter(Boolean));
+function expireSession() {
+  if (location.pathname.startsWith('/frontend/auth/')) return;
+  localStorage.removeItem('dacn_user');
+  location.replace('/frontend/auth/login.html?notice=expired');
+}
+
+function renderSidebarUser() {
+  const sidebar = document.getElementById('app-sidebar');
+  if (!sidebar || !requireAuth()) return;
+  const user = getUser();
+  const role = String(user.role || 'user').toLowerCase();
+  const executive = ['admin', 'manager'].includes(role);
+  const name = user.fullName || user.full_name || user.name || user.email || 'Người dùng';
+  const groups = [
+    ['Báo cáo', [
+      ['dashboard/dashboard','chart-line','Tổng quan doanh thu'],
+      ['dashboard/pivot-table','table-cells-large','Phân tích đa chiều'],
+      ['analytics/analytics','chart-column','Phân tích nâng cao'],
+      executive && ['customers/customer-rfm','users','Phân khúc khách hàng'],
+      ['financial/pnl-report','file-invoice-dollar','Báo cáo lãi lỗ']
+    ]],
+    ['Bán hàng', [
+      ['orders/orders','cart-shopping','Đơn hàng'],
+      ['products/products','box','Sản phẩm và tồn kho']
+    ]],
+    ['Công cụ', [['ai/ai-copilot','comments','Trợ lý kinh doanh']]],
+    ['Hệ thống', [role === 'admin' && ['users/users','user-gear','Quản lý người dùng']]]
+  ];
+  const tools = [
+    ['ai/ai-copilot','comments','Hỏi đáp'],
+    ['ai/revenue-planner','calendar-check','Kế hoạch doanh thu'],
+    executive && ['ai/ai-strategy','chart-line','Chiến lược bán hàng'],
+    ['ai/marketing-studio','pen-to-square','Nội dung marketing']
+  ];
+  function link([path, icon, title], isTool = false) {
+    const compact = title.replace(/ doanh thu| bán hàng| marketing/g, '');
+    const href = '/frontend/' + path + '.html';
+    const active = location.pathname === href ||
+      (!isTool && path.startsWith('ai/') && location.pathname.startsWith('/frontend/ai/'));
+    return `<a href="${href}" class="${isTool ? 'ai-tool' : 'nav-link'}${active ? ' active' : ''}" ${active ? 'aria-current="page"' : ''}>
+      <i aria-hidden="true" class="fa-solid fa-${icon}"></i><span>${isTool ? compact + '<span class="wide-label">' + title.slice(compact.length) + '</span>' : title}</span></a>`;
   }
-});
+  sidebar.innerHTML = `
+    <div class="sidebar-header"><a href="/frontend/dashboard/dashboard.html" class="brand">
+      <img width="32" height="32" src="/frontend/assets/brand.svg" alt="">AI Business Gemini</a>
+      <button class="menu-toggle" aria-label="Đóng menu"><i class="fa-solid fa-xmark"></i></button>
+    </div>
+    <nav class="sidebar-nav">${groups.map(([title,items]) => {
+      const links = items.filter(Boolean).map(item => link(item)).join('');
+      return links ? `<div class="nav-group"><h2>${title}</h2>${links}</div>` : '';
+    }).join('')}</nav>
+    <div class="sidebar-footer">
+      <span class="avatar-circle">${escapeHtml(name.charAt(0).toUpperCase())}</span>
+      <div class="user-meta"><strong title="${escapeHtml(name)}">${escapeHtml(name)}</strong><small>${escapeHtml(role.toUpperCase())}</small></div>
+      <button class="btn-logout" id="btn-open-change-password" title="Đổi mật khẩu" aria-label="Đổi mật khẩu"><i class="fa-solid fa-key"></i></button>
+      <button class="btn-logout" id="btn-sign-out" title="Đăng xuất" aria-label="Đăng xuất"><i class="fa-solid fa-arrow-right-from-bracket"></i></button>
+    </div>`;
+  sidebar.querySelector('#btn-open-change-password').onclick = openChangePasswordModal;
+  sidebar.querySelector('#btn-sign-out').onclick = logout;
+  const tabs = document.querySelector('.ai-tools');
+  if (tabs) {
+    tabs.innerHTML = tools.filter(Boolean).map(item => link(item, true)).join('');
+    tabs.querySelector('.active')?.scrollIntoView({block:'nearest', inline:'nearest'});
+  }
+  const main = document.querySelector('.main-wrapper');
+  const header = main.querySelector('.top-navbar');
+  header.insertAdjacentHTML('afterbegin', '<button class="menu-toggle" aria-label="Mở menu" aria-controls="app-sidebar" aria-expanded="false"><i class="fa-solid fa-bars"></i></button>');
+  const open = header.querySelector('.menu-toggle');
+  const close = sidebar.querySelector('.menu-toggle');
+  const backdrop = document.createElement('div');
+  backdrop.className = 'menu-backdrop';
+  sidebar.after(backdrop);
+  function setMenu(show) {
+    document.body.classList.toggle('menu-open', show);
+    open.setAttribute('aria-expanded', String(show));
+    main.inert = show;
+    (show ? close : open).focus({preventScroll:true});
+  }
+  open.onclick = () => setMenu(true);
+  close.onclick = backdrop.onclick = () => setMenu(false);
+  document.addEventListener('keydown', e => {
+    if (e.key === 'Escape' && main.inert) setMenu(false);
+  });
+  matchMedia('(max-width: 960px)').addEventListener('change', () => {
+    if (main.inert) setMenu(false);
+  });
+}
+
+if (window.Chart) Chart.defaults.font.family = 'Inter, sans-serif';
+renderSidebarUser();
+startAccountStatusPolling();
+if (location.pathname.endsWith('/login.html') && new URLSearchParams(location.search).get('notice') === 'expired') {
+  showToast('Phiên làm việc đã hết hạn. Vui lòng đăng nhập lại.', 'warning');
+}

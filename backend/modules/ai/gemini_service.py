@@ -10,6 +10,8 @@ Tích hợp Google GenAI SDK để thực hiện 3 nghiệp vụ cốt lõi:
 """
 
 import json
+from math import ceil
+from backend.modules.ai.quotas import channel_targets
 from backend.config.ai_config import generate_ai_response, is_ai_ready, GEMINI_MODEL
 from backend.config.db import execute_insert_and_get_id, get_db_connection
 from backend.modules.dashboard.analytics_service import AnalyticsService
@@ -153,24 +155,11 @@ Hãy xây dựng chiến lược tối ưu:
 
         growth_rate = round(((target_revenue - baseline_rev) / baseline_rev) * 100, 1) if baseline_rev > 0 else 0.0
         target_aov = round(current_aov * 1.05)
-        required_orders = round(target_revenue / target_aov) if target_aov > 0 else 0
+        required_orders = ceil(target_revenue / target_aov) if target_aov > 0 else 0
         daily_target = round(target_revenue / days) if days > 0 else 0
 
         # Phân bổ chỉ tiêu cho từng kênh theo tỷ trọng lịch sử
-        channel_quotas = []
-        for ch in channels:
-            ch_name = ch.get("channel", "Khác")
-            share = (ch.get("share_percent", 0.0) or 0.0) / 100.0
-            ch_target_rev = round(target_revenue * share)
-            ch_aov = ch.get("aov", 0) or target_aov
-            ch_target_orders = round(ch_target_rev / ch_aov) if ch_aov > 0 else 0
-            channel_quotas.append({
-                "channel": ch_name,
-                "sharePercent": ch.get("share_percent", 0.0),
-                "targetRevenue": ch_target_rev,
-                "targetOrders": ch_target_orders,
-                "currentAov": ch_aov
-            })
+        channel_quotas = channel_targets(channels, target_revenue, required_orders)
 
         system_instruction = (
             "Bạn là Giám đốc Chiến lược Doanh thu cấp cao (Chief Revenue Officer). "
@@ -373,23 +362,23 @@ Số liệu tổng quan 60 ngày gần nhất của phạm vi hiện tại:
                     SELECT TOP (?) id, sender, message, created_at
                     FROM ai_chat_messages
                     WHERE user_id = ?
-                    ORDER BY id ASC
+                    ORDER BY id DESC
                 """, (limit, user_id))
             else:
                 cur.execute("""
                     SELECT id, sender, message, created_at
                     FROM ai_chat_messages
                     WHERE user_id = ?
-                    ORDER BY id ASC
+                    ORDER BY id DESC
                     LIMIT ?
                 """, (user_id, limit))
             rows = [dict(r) for r in cur.fetchall()]
             conn.close()
-            return rows
+            return rows[::-1]
         except Exception as e:
             import sys
             print(f"⚠️ [Chat History] Lỗi lấy lịch sử chat: {e}", file=sys.stderr)
-            return []
+            raise
 
     @staticmethod
     def clear_chat_history(user_id: int) -> bool:
@@ -417,7 +406,7 @@ Số liệu tổng quan 60 ngày gần nhất của phạm vi hiện tại:
                 cursor.execute("""
                     SELECT id, title, strategy_type, ai_response, created_at
                     FROM ai_strategy_logs
-                    WHERE created_by = ?
+                    WHERE created_by = ? AND strategy_type <> 'marketing_studio'
                     ORDER BY id DESC
                     OFFSET 0 ROWS FETCH NEXT ? ROWS ONLY
                 """, (user_id, limit))
@@ -425,7 +414,7 @@ Số liệu tổng quan 60 ngày gần nhất của phạm vi hiện tại:
                 cursor.execute("""
                     SELECT id, title, strategy_type, ai_response, created_at
                     FROM ai_strategy_logs
-                    WHERE created_by = ?
+                    WHERE created_by = ? AND strategy_type <> 'marketing_studio'
                     ORDER BY id DESC
                     LIMIT ? OFFSET 0
                 """, (user_id, limit))
@@ -434,6 +423,7 @@ Số liệu tổng quan 60 ngày gần nhất của phạm vi hiện tại:
                 cursor.execute("""
                     SELECT id, title, strategy_type, ai_response, created_at
                     FROM ai_strategy_logs
+                    WHERE strategy_type <> 'marketing_studio'
                     ORDER BY id DESC
                     OFFSET 0 ROWS FETCH NEXT ? ROWS ONLY
                 """, (limit,))
@@ -441,6 +431,7 @@ Số liệu tổng quan 60 ngày gần nhất của phạm vi hiện tại:
                 cursor.execute("""
                     SELECT id, title, strategy_type, ai_response, created_at
                     FROM ai_strategy_logs
+                    WHERE strategy_type <> 'marketing_studio'
                     ORDER BY id DESC
                     LIMIT ? OFFSET 0
                 """, (limit,))
@@ -451,12 +442,15 @@ Số liệu tổng quan 60 ngày gần nhất của phạm vi hiện tại:
     @staticmethod
     def generate_marketing_campaign(product_data: dict, target_audience: str | None = None, campaign_goal: str | None = "sales_boost", tone: str | None = "trendy") -> dict:
         product_name = product_data.get("name", "Sản phẩm")
-        category = product_data.get("category", "Bán lẻ")
-        price = product_data.get("price", 0)
+        category = product_data.get("category") or "Bán lẻ"
+        price = product_data.get("price")
+        price_label = f"{price:,.0f} VNĐ" if price else "Chưa cung cấp, không tự đặt giá"
+        offer = f"Giá bán {price_label}." if price else "Liên hệ để biết giá bán."
         stock = product_data.get("stock_quantity", 0)
         desc = product_data.get("description", "")
         
         goal_labels = {
+            "retargeting": "Mời khách hàng đã mua quay lại và gợi ý ưu đãi phù hợp",
             "sales_boost": "Tăng tốc doanh số bán hàng, kích thích khách chốt đơn ngay lập tức",
             "clearance": "Xả hàng tồn kho nhanh, giảm giá sốc có giới hạn thời gian",
             "brand_launch": "Ra mắt sản phẩm mới, xây dựng độ nhận diện thương hiệu và sự hào hứng"
@@ -481,7 +475,7 @@ Số liệu tổng quan 60 ngày gần nhất của phạm vi hiện tại:
 Hãy tạo gói chiến dịch Marketing & Kịch bản TikTok Shop cho sản phẩm sau:
 - Tên sản phẩm: {product_name}
 - Danh mục ngành hàng: {category}
-- Giá bán niêm yết: {price:,.0f} VNĐ
+- Giá bán niêm yết: {price_label}
 - Tồn kho khả dụng: {stock} sản phẩm
 - Mô tả / Đặc tính: {desc or 'Sản phẩm chất lượng cao, thiết kế hiện đại, được khách hàng tin dùng'}
 - Đối tượng khách hàng mục tiêu: {target_audience or 'Khách hàng trẻ, nhân viên văn phòng, học sinh sinh viên'}
@@ -601,7 +595,7 @@ Yêu cầu định dạng JSON trả về chính xác như sau:
                 },
                 "social_ad": {
                     "headline": f"🔥 BÙNG NỔ ƯU ĐÃI: {product_name.upper()} CHÍNH HÃNG!",
-                    "body": f"✨ Bạn đang tìm kiếm {product_name} hoàn hảo cho nhu cầu hàng ngày?\n\n👉 Giá ưu đãi độc quyền chỉ {price:,.0f} VNĐ hôm nay!\n\nSố lượng có hạn, nhanh tay đặt hàng ngay!",
+                    "body": f"✨ Bạn đang tìm kiếm {product_name} hoàn hảo cho nhu cầu hàng ngày?\n\n👉 {offer}\n\nSố lượng có hạn, nhanh tay đặt hàng ngay!",
                     "call_to_action": "Bấm Mua Ngay",
                     "hashtags": [f"#{category.replace(' ', '')}", "#TikTokShop", "#SaleHot", "#Review"]
                 },
@@ -610,4 +604,3 @@ Yêu cầu định dạng JSON trả về chính xác như sau:
                     "keywords": [product_name.lower(), category.lower()]
                 }
             }
-

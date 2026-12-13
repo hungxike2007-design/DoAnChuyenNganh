@@ -3,10 +3,14 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Quản Trị Người Dùng & Phân Quyền | Admin Control Panel</title>
+  <title>Quản lý người dùng | AI Business Gemini</title>
+  <link rel="icon" href="/frontend/assets/brand.svg">
   <link rel="stylesheet" href="/frontend/assets/css/main.css">
   <link rel="stylesheet" href="/frontend/dashboard/dashboard.css">
-  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+  <link rel="stylesheet" href="/frontend/assets/icons/css/fontawesome.min.css">
+  <link rel="stylesheet" href="/frontend/assets/icons/css/solid.min.css">
+  <link rel="stylesheet" href="/frontend/assets/icons/css/regular.min.css">
+  <link rel="stylesheet" href="/frontend/assets/icons/css/brands.min.css">
   <script>
     (function() {
       const userStr = localStorage.getItem('dacn_user');
@@ -36,121 +40,17 @@
     
     <!-- SIDEBAR ĐIỀU HƯỚNG -->
     <!-- SIDEBAR ĐIỀU HƯỚNG (PHÂN NHÓM CHỨC NĂNG RÕ RÀNG) -->
-    <aside class="sidebar">
-      <div class="sidebar-header">
-        <div class="logo-badge">
-          <i class="fa-solid fa-chart-simple"></i>
-        </div>
-        <div class="logo-text">
-          <h2>REVENUE SYSTEM</h2>
-          <span>Business Portal</span>
-        </div>
-      </div>
-
-      <nav class="sidebar-nav">
-        <!-- NHÓM 1: BÁO CÁO & THỐNG KÊ -->
-        <div class="nav-group" id="nav-group-analytics">
-          <div class="nav-section-title">
-            <i class="fa-solid fa-chart-pie"></i> Báo Cáo & Thống Kê
-          </div>
-          <a href="/frontend/dashboard/dashboard.html" class="nav-link ">
-            <i class="fa-solid fa-chart-line"></i>
-            <span>Tổng Quan Doanh Thu</span>
-          </a>
-          <a href="/frontend/dashboard/pivot-table.html" class="nav-link ">
-            <i class="fa-solid fa-table-cells"></i>
-            <span>Phân Tích Đa Chiều</span>
-            <span class="badge-tag" style="background:#0284c7; color:#fff; font-size:10px; padding:2px 6px; border-radius:4px; margin-left:auto;">PIVOT</span>
-          </a>
-          <a href="/frontend/customers/customer-rfm.html" class="nav-link ">
-            <i class="fa-solid fa-users-viewfinder"></i>
-            <span>Phân Khúc Khách Hàng</span>
-          </a>
-          <a href="/frontend/financial/pnl-report.html" class="nav-link ">
-            <i class="fa-solid fa-file-invoice-dollar"></i>
-            <span>Báo Cáo P&L (Tài Chính)</span>
-          </a>
-        </div>
-
-        <!-- NHÓM 2: VẬN HÀNH & BÁN HÀNG -->
-        <div class="nav-group" id="nav-group-operations">
-          <div class="nav-section-title" id="title-operations">
-            <i class="fa-solid fa-cart-shopping"></i> Vận Hành & Bán Hàng
-          </div>
-          <a href="/frontend/orders/orders.html" class="nav-link ">
-            <i class="fa-solid fa-cart-flatbed"></i>
-            <span>Quản Lý Đơn Hàng</span>
-          </a>
-          <a href="/frontend/products/products.html" class="nav-link ">
-            <i class="fa-solid fa-boxes-stacked"></i>
-            <span>Kho Hàng & Sản Phẩm</span>
-          </a>
-        </div>
-
-        <!-- NHÓM 3: TRÍ TUỆ NHÂN TẠO (AI) -->
-        <div class="nav-group" id="nav-group-ai">
-          <div class="nav-section-title" id="title-ai">
-            <i class="fa-solid fa-wand-magic-sparkles"></i> Trí Tuệ Nhân Tạo (AI)
-          </div>
-          <a href="/frontend/ai/index.html" class="nav-link " data-exec-ai="true">
-            <i class="fa-solid fa-bullseye"></i>
-            <span>Lập Kế Hoạch Doanh Thu</span>
-            <span class="badge-tag badge-dss">DSS</span>
-          </a>
-          <a href="/frontend/ai/index.html" class="nav-link " data-exec-ai="true">
-            <i class="fa-solid fa-lightbulb"></i>
-            <span>Chiến Lược Giá & Combo</span>
-            <span class="badge-tag badge-pro">PRO</span>
-          </a>
-                    <a href="/frontend/ai/index.html" class="nav-link ">
-            <i class="fa-solid fa-clapperboard"></i>
-            <span>AI Marketing Studio</span>
-            <span class="badge-tag badge-pro" style="background:#818cf8; color:#fff;">STUDIO</span>
-          </a>
-<a href="/frontend/ai/index.html" class="nav-link ">
-            <i class="fa-solid fa-comments"></i>
-            <span>Trợ Lý AI Doanh Nghiệp</span>
-            <span class="badge-tag badge-chat">COPILOT</span>
-          </a>
-        </div>
-
-        <!-- NHÓM 4: CẤU HÌNH HỆ THỐNG (CHỈ ADMIN) -->
-        <div class="nav-group" id="nav-group-admin" style="display:none;">
-          <div class="nav-section-title">
-            <i class="fa-solid fa-gear"></i> Cấu Hình Hệ Thống
-          </div>
-          <a href="/frontend/users/users.html" class="nav-link active">
-            <i class="fa-solid fa-users-gear"></i>
-            <span>Quản Trị Người Dùng</span>
-            <span class="badge-tag badge-admin">ADMIN</span>
-          </a>
-        </div>
-      </nav>
-
-      <div class="sidebar-footer">
-        <div class="user-snippet">
-          <div class="avatar-circle" id="sidebar-user-avatar">U</div>
-          <div class="user-meta">
-            <span class="name" id="sidebar-user-name">Đang tải...</span>
-            <span class="role" id="sidebar-user-role">...</span>
-          </div>
-        </div>
-        <button class="btn-logout" onclick="logout()" title="Đăng xuất">
-          <i class="fa-solid fa-arrow-right-from-bracket"></i>
-        </button>
-      </div>
-    </aside>
+    <aside class="sidebar" id="app-sidebar" aria-label="Điều hướng chính"></aside>
 
     <!-- NỘI DUNG CHÍNH -->
     <main class="main-wrapper">
       <header class="top-navbar">
         <div class="page-title">
-          <h1>Quản Trị Người Dùng & Phân Quyền Vai Trò (RBAC)</h1>
-          <p>Khu vực bảo mật cấp cao: Chỉ dành riêng cho Quản Trị Viên (Admin)</p>
+          <h1>Quản lý người dùng</h1>
         </div>
         <div class="nav-actions">
           <span class="badge-tag badge-warning" style="padding:6px 14px; font-size:12px;">
-            <i class="fa-solid fa-lock" style="margin-right:4px;"></i> Quyền Admin Cấp Cao
+            <i class="fa-solid fa-lock" style="margin-right:4px;"></i> Quản trị viên
           </span>
         </div>
       </header>
@@ -165,11 +65,11 @@
         <!-- BẢNG DANH SÁCH TÀI KHOẢN -->
         <div id="users-panel" class="glass-card data-table-card">
           <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:18px; flex-wrap:wrap; gap:10px;">
-            <h3><i class="fa-solid fa-users" style="color:var(--accent-primary); margin-right:8px;"></i> Danh Sách Tài Khoản Trong CSDL SQL Server</h3>
+            <h3><i class="fa-solid fa-users" style="color:var(--accent-primary); margin-right:8px;"></i> Danh sách tài khoản</h3>
             <div style="display:flex; align-items:center; gap:10px;">
               <span class="badge-tag badge-success" id="users-count-badge">Đang tải...</span>
               <button type="button" class="btn btn-primary" onclick="openCreateUserModal()" style="padding:7px 14px; font-size:12.5px;">
-                <i class="fa-solid fa-user-plus"></i> Tạo Tài Khoản
+                <i class="fa-solid fa-user-plus"></i> Tạo tài khoản
               </button>
             </div>
           </div>
@@ -226,7 +126,7 @@
   <div id="create-user-modal" style="display:none;position:fixed;inset:0;background:rgba(15,23,42,.55);z-index:1000;align-items:center;justify-content:center;padding:16px;">
     <div class="glass-card" style="background:#fff;width:min(440px,100%);padding:24px;">
       <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:16px;">
-        <h3 id="user-modal-title" style="margin:0;font-size:17px;">Tạo Tài Khoản Nội Bộ</h3>
+        <h3 id="user-modal-title" style="margin:0;font-size:17px;">Tạo tài khoản Nội Bộ</h3>
         <button class="btn btn-secondary" type="button" onclick="closeCreateUserModal()" aria-label="Đóng">Đóng</button>
       </div>
       <form onsubmit="event.preventDefault(); handleCreateUser();">
@@ -253,7 +153,7 @@
         </div>
         <div style="display:flex;justify-content:flex-end;gap:10px;">
           <button type="button" class="btn btn-secondary" onclick="closeCreateUserModal()">Hủy</button>
-          <button id="user-modal-submit" type="submit" class="btn btn-primary">Tạo Tài Khoản</button>
+          <button id="user-modal-submit" type="submit" class="btn btn-primary">Tạo tài khoản</button>
         </div>
       </form>
     </div>

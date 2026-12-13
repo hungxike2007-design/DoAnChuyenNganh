@@ -24,11 +24,11 @@ document.addEventListener('DOMContentLoaded', async () => {
 
   if (role === 'user') {
     const pageTitle = document.querySelector('.page-title h1');
-    if (pageTitle) pageTitle.textContent = 'Lịch Sử & Danh Sách Đơn Hàng';
+    if (pageTitle) pageTitle.textContent = 'Đơn hàng của bạn';
     const pageSub = document.querySelector('.page-title p');
     if (pageSub) pageSub.textContent = 'Danh sách đơn hàng và trạng thái giao dịch cá nhân của bạn';
     const aiBtn = document.getElementById('btn-orders-ai');
-    if (aiBtn) aiBtn.innerHTML = '<i class="fa-solid fa-comments"></i> AI Tư Vấn Mua Hàng';
+    if (aiBtn) aiBtn.innerHTML = '<i class="fa-solid fa-comments"></i> Trợ lý';
   }
 
   await Promise.all([loadOrders(), loadCustomersSelect(), loadProductsSelect()]);
@@ -167,7 +167,7 @@ function renderOrdersTable(orders) {
         <td style="text-align:center;">
           <input type="checkbox" class="order-row-checkbox" value="${oid}" ${selectedOrderIds.has(oid) ? 'checked' : ''} onchange="toggleOrderSelection(${oid}, this.checked)" style="cursor:pointer;">
         </td>
-        <td style="font-weight:700; color:var(--accent-primary); font-family:monospace; font-size:13.5px; white-space:nowrap;">
+        <td style="font-weight:700; color:var(--accent-primary); font-family:var(--font-body); font-size:13.5px; white-space:nowrap;">
           ${escapeHtml(o.order_code)}
         </td>
         <td style="max-width:260px;">
@@ -194,7 +194,7 @@ function renderOrdersTable(orders) {
         <td>
           <span class="badge-tag ${st.class}">${escapeHtml(st.label)}</span>
         </td>
-        <td style="font-weight:700; color:#16a34a; text-align:right; font-family:var(--font-mono); font-size:14px; white-space:nowrap;">
+        <td style="font-weight:700; color:#16a34a; text-align:right; font-family:var(--font-body); font-size:14px; white-space:nowrap;">
           ${formatVND(o.net_amount)}
         </td>
         <td style="text-align:center; white-space:nowrap;">

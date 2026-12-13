@@ -3,143 +3,43 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Quản Lý Đơn Hàng Đa Kênh | Hệ Thống Phân Tích Doanh Thu AI</title>
+  <title>Đơn hàng | AI Business Gemini</title>
+  <link rel="icon" href="/frontend/assets/brand.svg">
   <link rel="stylesheet" href="/frontend/assets/css/main.css">
   <link rel="stylesheet" href="/frontend/dashboard/dashboard.css">
-  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+  <link rel="stylesheet" href="/frontend/assets/icons/css/fontawesome.min.css">
+  <link rel="stylesheet" href="/frontend/assets/icons/css/solid.min.css">
+  <link rel="stylesheet" href="/frontend/assets/icons/css/regular.min.css">
+  <link rel="stylesheet" href="/frontend/assets/icons/css/brands.min.css">
 </head>
 <body>
   <div class="app-layout">
     
     <!-- SIDEBAR ĐIỀU HƯỚNG -->
     <!-- SIDEBAR ĐIỀU HƯỚNG (PHÂN NHÓM CHỨC NĂNG RÕ RÀNG) -->
-    <aside class="sidebar">
-      <div class="sidebar-header">
-        <div class="logo-badge">
-          <i class="fa-solid fa-chart-simple"></i>
-        </div>
-        <div class="logo-text">
-          <h2>REVENUE SYSTEM</h2>
-          <span>Business Portal</span>
-        </div>
-      </div>
-
-      <nav class="sidebar-nav">
-        <!-- NHÓM 1: BÁO CÁO & THỐNG KÊ -->
-        <div class="nav-group" id="nav-group-analytics">
-          <div class="nav-section-title">
-            <i class="fa-solid fa-chart-pie"></i> Báo Cáo & Thống Kê
-          </div>
-          <a href="/frontend/dashboard/dashboard.html" class="nav-link ">
-            <i class="fa-solid fa-chart-line"></i>
-            <span>Tổng Quan Doanh Thu</span>
-          </a>
-          <a href="/frontend/dashboard/pivot-table.html" class="nav-link">
-            <i class="fa-solid fa-table-cells-large"></i>
-            <span>Phân Tích Đa Chiều</span>
-            <span class="badge-tag badge-pro" style="background:#0284c7; color:#fff;">PIVOT</span>
-          </a>
-          <a href="/frontend/customers/customer-rfm.html" class="nav-link ">
-            <i class="fa-solid fa-users-viewfinder"></i>
-            <span>Phân Khúc Khách Hàng</span>
-          </a>
-          <a href="/frontend/financial/pnl-report.html" class="nav-link ">
-            <i class="fa-solid fa-file-invoice-dollar"></i>
-            <span>Báo Cáo P&L (Tài Chính)</span>
-          </a>
-        </div>
-
-        <!-- NHÓM 2: VẬN HÀNH & BÁN HÀNG -->
-        <div class="nav-group" id="nav-group-operations">
-          <div class="nav-section-title" id="title-operations">
-            <i class="fa-solid fa-cart-shopping"></i> Vận Hành & Bán Hàng
-          </div>
-          <a href="/frontend/orders/orders.html" class="nav-link active">
-            <i class="fa-solid fa-cart-flatbed"></i>
-            <span>Quản Lý Đơn Hàng</span>
-          </a>
-          <a href="/frontend/products/products.html" class="nav-link ">
-            <i class="fa-solid fa-boxes-stacked"></i>
-            <span>Kho Hàng & Sản Phẩm</span>
-          </a>
-        </div>
-
-        <!-- NHÓM 3: TRÍ TUỆ NHÂN TẠO (AI) -->
-        <div class="nav-group" id="nav-group-ai">
-          <div class="nav-section-title" id="title-ai">
-            <i class="fa-solid fa-wand-magic-sparkles"></i> Trí Tuệ Nhân Tạo (AI)
-          </div>
-          <a href="/frontend/ai/index.html" class="nav-link " data-exec-ai="true">
-            <i class="fa-solid fa-bullseye"></i>
-            <span>Lập Kế Hoạch Doanh Thu</span>
-            <span class="badge-tag badge-dss">DSS</span>
-          </a>
-          <a href="/frontend/ai/index.html" class="nav-link " data-exec-ai="true">
-            <i class="fa-solid fa-lightbulb"></i>
-            <span>Chiến Lược Giá & Combo</span>
-            <span class="badge-tag badge-pro">PRO</span>
-          </a>
-                    <a href="/frontend/ai/index.html" class="nav-link ">
-            <i class="fa-solid fa-clapperboard"></i>
-            <span>AI Marketing Studio</span>
-            <span class="badge-tag badge-pro" style="background:#818cf8; color:#fff;">STUDIO</span>
-          </a>
-<a href="/frontend/ai/index.html" class="nav-link ">
-            <i class="fa-solid fa-comments"></i>
-            <span>Trợ Lý AI Doanh Nghiệp</span>
-            <span class="badge-tag badge-chat">COPILOT</span>
-          </a>
-        </div>
-
-        <!-- NHÓM 4: CẤU HÌNH HỆ THỐNG (CHỈ ADMIN) -->
-        <div class="nav-group" id="nav-group-admin" style="display:none;">
-          <div class="nav-section-title">
-            <i class="fa-solid fa-gear"></i> Cấu Hình Hệ Thống
-          </div>
-          <a href="/frontend/users/users.html" class="nav-link ">
-            <i class="fa-solid fa-users-gear"></i>
-            <span>Quản Trị Người Dùng</span>
-            <span class="badge-tag badge-admin">ADMIN</span>
-          </a>
-        </div>
-      </nav>
-
-      <div class="sidebar-footer">
-        <div class="user-snippet">
-          <div class="avatar-circle" id="sidebar-user-avatar">U</div>
-          <div class="user-meta">
-            <span class="name" id="sidebar-user-name">Đang tải...</span>
-            <span class="role" id="sidebar-user-role">...</span>
-          </div>
-        </div>
-        <button class="btn-logout" onclick="logout()" title="Đăng xuất">
-          <i class="fa-solid fa-arrow-right-from-bracket"></i>
-        </button>
-      </div>
-    </aside>
+    <aside class="sidebar" id="app-sidebar" aria-label="Điều hướng chính"></aside>
 
     <!-- NỘI DUNG CHÍNH -->
     <main class="main-wrapper">
       <header class="top-navbar">
         <div class="page-title">
-          <h1>Quản Lý Đơn Hàng Đa Kênh</h1>
-          <p>Dữ liệu giao dịch trực tiếp từ SQL Server (Shopee, TikTok Shop, Cửa hàng, Website)</p>
+          <h1>Đơn hàng</h1>
         </div>
-        <div class="nav-actions" style="display:flex; gap:10px; flex-wrap:wrap;">
+        <div class="nav-actions">
           <button id="btn-bulk-delete-orders" type="button" class="btn btn-danger" onclick="handleBulkDeleteOrders()" style="display:none; padding:8px 16px; font-size:13px;">
-            <i class="fa-solid fa-trash-can"></i> Xóa Đã Chọn (<span id="bulk-delete-count">0</span>)
+            <i class="fa-solid fa-trash-can"></i> Xóa (<span id="bulk-delete-count">0</span>)
           </button>
           <button class="btn btn-secondary" onclick="exportOrdersCsv()" style="padding:8px 16px; font-size:13px; background:#ffffff; color:#0f172a; border:1px solid #cbd5e1;">
             <i class="fa-solid fa-file-excel" style="color:#16a34a; margin-right:6px;"></i> Xuất Excel
           </button>
           <button class="btn btn-secondary" onclick="openImportOrderModal()" style="padding:8px 16px; font-size:13px; background:#ffffff; color:#0f172a; border:1px solid #cbd5e1;">
-            <i class="fa-solid fa-file-import" style="color:#2563eb; margin-right:6px;"></i> Import Dữ Liệu File
+            <i class="fa-solid fa-file-import" style="color:#2563eb; margin-right:6px;"></i> Nhập tệp
           </button>
           <button class="btn btn-primary" onclick="openCreateOrderModal()" style="padding:8px 16px; font-size:13px;">
-            <i class="fa-solid fa-plus"></i> Tạo Đơn Hàng Mới
+            <i class="fa-solid fa-plus"></i> Tạo đơn
           </button>
-          <a id="btn-orders-ai" href="/frontend/ai/index.html" class="btn btn-ai" style="padding:8px 16px; font-size:13px;">
-            <i class="fa-solid fa-comments"></i> AI Trợ Lý Bán Hàng
+          <a id="btn-orders-ai" href="/frontend/ai/index.html" class="btn btn-secondary" style="padding:8px 16px; font-size:13px;">
+            <i class="fa-solid fa-comments"></i> Trợ lý
           </a>
         </div>
       </header>
@@ -221,7 +121,7 @@
     <div class="glass-card" style="width:100%; max-width:540px; padding:28px; border:1px solid #e2e8f0; background:#ffffff; box-shadow:0 10px 25px -5px rgba(0,0,0,0.1);">
       <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:20px;">
         <h3 style="font-size:18px; color:#0f172a; display:flex; align-items:center; gap:8px;">
-          <i class="fa-solid fa-cart-plus" style="color:#2563eb;"></i> Tạo Đơn Hàng Mới
+          <i class="fa-solid fa-cart-plus" style="color:#2563eb;"></i> Tạo đơn
         </h3>
         <button type="button" onclick="closeCreateOrderModal()" style="background:none; border:none; color:var(--text-muted); font-size:18px; cursor:pointer;">
           <i class="fa-solid fa-xmark"></i>

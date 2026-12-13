@@ -115,7 +115,7 @@
 }
 
 .kpi-value {
-  font-family: var(--font-mono, 'JetBrains Mono', monospace);
+  font-family: var(--font-body);
   font-variant-numeric: tabular-nums;
   font-size: 26px;
   font-weight: 800;
@@ -265,37 +265,71 @@
   .chart-canvas-wrapper { min-height: 240px; }
 }
 
-/* Dashboard cards get a stronger, color coded hierarchy without tinting the data. */
-.kpi-grid { gap: 16px; }
-.kpi-card {
-  min-height: 158px; padding: 21px 22px;
-  border-color: rgba(80,76,151,.12);
-  overflow: hidden;
+.rank-stats { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); margin-bottom:22px; padding:22px 0; }
+.rank-stats div { padding:0 clamp(18px,2vw,38px); }
+.rank-stats div + div { border-left:1px solid var(--border-card); }
+.rank-stats dt { color:#526078; font-size:13px; font-weight:500; }
+.rank-stats dd { margin-top:5px; font-size:clamp(19px,1.8vw,27px); font-weight:660; letter-spacing:-.6px; overflow-wrap:anywhere; }
+.rank-stats div:first-child dd { color:#174cac; }
+.ranking { overflow:hidden; }
+.ranking-toolbar { display:flex; justify-content:space-between; align-items:center; gap:12px; padding:18px 22px; flex-wrap:wrap; }
+.ranking-toolbar h2 { font-size:17px; letter-spacing:-.35px; font-weight:650; }
+#ranking-users-count { font-size:13px; color:#566479; background:#eff2f6; padding:3px 8px; border-radius:5px; margin-left:5px; }
+.ranking-toolbar .input-container { width:min(290px,100%); }
+.rank-scroll { overflow-x:auto; }
+.ranking .custom-table :is(td,th) { text-align:right; padding:13px clamp(9px,1vw,20px); font-size:13.5px; white-space:nowrap; border-bottom:1px solid #e9edf3; }
+.ranking .custom-table th { font-size:12px; font-weight:600; background:#f7f9fc; border-top:1px solid #e9edf3; letter-spacing:normal; }
+.ranking .custom-table :is(td,th):nth-child(-n+3) { text-align:left; }
+.ranking .custom-table :is(td,th):first-child { text-align:center; color:#57677e; }
+.ranking td small { display:block; color:#637188; font-size:12px; margin-top:2px; }
+.ranking td strong { font-weight:610; }
+.ranking tbody tr { cursor:pointer; }
+.ranking tr:last-child td { border-bottom:0; }
+.report-link { background:none; border:none; padding:9px 4px; color:#2057c5; font-size:13px; font-weight:580; }
+.report-link i { font-size:10px; margin-left:4px; }
+.kpi-card::before { display:none; }
+.chart-header, #inspecting-banner { flex-wrap:wrap; gap:10px; }
+.kpi-card, .chart-card, .data-table-card { min-width:0; }
+.kpi-value { overflow-wrap:anywhere; }
+@media(max-width:1200px) {
+  .ranking .custom-table :is(td,th) { padding-inline:9px; }
+
 }
-.kpi-card::before { left: 0; top: 0; width: 5px; height: 100%; border-radius: 15px 0 0 15px; }
-.kpi-card::after {
-  content: ""; position: absolute; top: -38px; right: -38px;
-  width: 112px; height: 112px; border-radius: 50%;
-  background: var(--card-glow, rgba(85,70,232,.08)); pointer-events: none;
+@media(max-width:760px) {
+  .rank-stats { grid-template-columns:1fr; gap:8px; padding:14px; margin-bottom:14px; }
+  .rank-stats div { display:flex; align-items:center; justify-content:space-between; gap:6px; padding:0; }
+  .rank-stats div + div { border:0; }
+  .rank-stats dd { font-size:16px; margin:0; }
+  .rank-stats dt { font-size:12px; }
+  .ranking-toolbar { padding:14px; }
+  .ranking-toolbar .input-container { width:100%; }
+  .ranking table,.ranking tbody { display:block; }
+  .ranking thead { display:none; }
+  .ranking tbody tr {
+    display:grid; grid-template-columns:1fr 1fr; gap:6px 10px;
+    border-top:1px solid var(--border-card); padding:14px; align-items:center;
+  }
+  .ranking tbody tr td:nth-child(n) {
+    display:block; padding:0; text-align:left; border:none; white-space:normal;
+    overflow-wrap:anywhere; font-size:13px; color:#475569;
+  }
+  .ranking tbody tr td:nth-child(2),.ranking tbody tr td[colspan] { grid-column:1/-1; grid-row:1; color:#152538; }
+  .ranking tbody tr td:nth-child(2) strong { font-size:15px; }
+  .ranking tbody tr td:nth-child(5) { grid-column:1; grid-row:3; font-size:15px; color:#174cac; }
+  .ranking tbody tr td:nth-child(even):not(:nth-child(2)) { text-align:right; }
+  .ranking td:first-child:not([colspan])::before { content:'Hạng '; }
+  .ranking td:nth-child(3) { justify-self:end; }
+  .ranking td:nth-child(4)::after { content:' đơn hoàn thành'; }
+  .ranking td:nth-child(6)::before { content:'TB/đơn '; }
+  .ranking td:nth-child(7)::before { content:'Đơn gần nhất '; }
+  .ranking tbody tr td:nth-child(7) { grid-row:5; }
+  .ranking tbody tr td:nth-child(8) { grid-row:5; grid-column:2; }
+  .ranking tbody tr td:nth-child(6) { grid-column:1/-1; text-align:left !important; }
+  .btn-timeframe { padding-inline:8px; white-space:nowrap; }
 }
-.kpi-card:nth-child(1) { --card-glow: rgba(85,70,232,.09); }
-.kpi-card:nth-child(2) { --card-glow: rgba(17,166,126,.09); }
-.kpi-card:nth-child(3) { --card-glow: rgba(37,143,224,.09); }
-.kpi-card:nth-child(4) { --card-glow: rgba(222,151,31,.11); }
-.kpi-top, .kpi-value, .kpi-trend { position: relative; z-index: 1; }
-.kpi-icon-badge { border: 0; background: var(--accent-primary-light); color: var(--accent-primary) !important; }
-.kpi-card:nth-child(2) .kpi-icon-badge { background: #e7f8f1; color: #0f9c71 !important; }
-.kpi-card:nth-child(3) .kpi-icon-badge { background: #e9f5ff; color: #2489d9 !important; }
-.kpi-card:nth-child(4) .kpi-icon-badge { background: #fff4df; color: #c88412 !important; }
-.kpi-value { color: #201e49; }
-.chart-card, .data-table-card { border-radius: 15px; }
-.chart-header { border-bottom-color: #eeedf6; }
-.chart-header h3, .data-table-card h3 { color: #25234e; }
-.filter-bar { border-color: rgba(80,76,151,.13); box-shadow: 0 3px 12px rgba(35,37,88,.035); }
-.timeframe-group { background: #f0effa; border-color: #e6e4f4; }
-.btn-timeframe.active { background: linear-gradient(110deg, #5949e9, #397cf0); }
-.custom-table th { background: #f5f4fb; color: #555474; }
-.custom-table tr:hover td { background: #f7f6ff; }
-@media (max-width: 680px) {
-  .kpi-card { min-height: 138px; padding: 15px; }
+
+@media(max-width:760px) {
+  .ranking .custom-table tbody tr td:first-child { text-align:left; }
+  .ranking tbody tr td:nth-child(7) { grid-column:1/-1; padding-right:75px; }
+  .ranking tbody tr td:nth-child(8) { justify-self:end; }
 }

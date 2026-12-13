@@ -5,116 +5,12 @@
  * ==============================================================================
  */
 
-let plannerBaseline = {
-  baselineRevenue: 0,
-  baselineAov: 0,
-  baselineOrders: 0,
-  channels: []
-};
-
-document.addEventListener('DOMContentLoaded', async () => {
+document.addEventListener('DOMContentLoaded', () => {
   if (!checkPageRole(['admin', 'manager', 'sales', 'user'])) return;
-
-  await loadBaselineData();
-  setupPresetChips();
-  setupInputFormatting();
-  setupRunButton();
+  setupGoalInput('/api/planner/baseline', 'stat-baseline-rev', 'stat-baseline-aov', 'stat-baseline-orders');
+  bindAnalysis('btn-run-planner', executeGoalPlanning);
   loadPlanHistory();
 });
-
-/**
- * 1. Nạp số liệu năng lực cơ sở thực tế từ Backend SQL
- */
-async function loadBaselineData() {
-  const revEl = document.getElementById('stat-baseline-rev');
-  const aovEl = document.getElementById('stat-baseline-aov');
-  const ordersEl = document.getElementById('stat-baseline-orders');
-  const targetInput = document.getElementById('target-revenue-input');
-
-  try {
-    const res = await apiRequest('/api/planner/baseline?days=30');
-    if (res.success && res.data) {
-      plannerBaseline = res.data;
-      const bRev = plannerBaseline.baselineRevenue || 0;
-      const bAov = plannerBaseline.baselineAov || 0;
-      const bOrders = plannerBaseline.baselineOrders || 0;
-
-      if (revEl) revEl.textContent = formatVND(bRev);
-      if (aovEl) aovEl.textContent = formatVND(bAov);
-      if (ordersEl) ordersEl.textContent = `${bOrders} đơn`;
-
-      // Mặc định gợi ý mức tăng trưởng +20% làm tròn đẹp theo triệu đồng
-      const defaultTarget = bRev > 0 
-        ? Math.round((bRev * 1.2) / 1000000) * 1000000 
-        : 250000000;
-
-      if (targetInput) {
-        targetInput.value = formatNumber(defaultTarget);
-      }
-    }
-  } catch (err) {
-    console.warn('Không thể tải baseline doanh thu:', err);
-    if (revEl) revEl.textContent = '25.000.000 ₫ (Dự phòng)';
-    if (aovEl) aovEl.textContent = '1.350.000 ₫ (Dự phòng)';
-    if (targetInput) targetInput.value = '30.000.000';
-  }
-}
-
-/**
- * 2. Bắt sự kiện chọn các nút Preset tăng trưởng (+10%, +20%, +30%, +50%)
- */
-function setupPresetChips() {
-  const chips = document.querySelectorAll('.growth-chip');
-  const targetInput = document.getElementById('target-revenue-input');
-
-  chips.forEach(chip => {
-    chip.addEventListener('click', () => {
-      chips.forEach(c => c.classList.remove('active'));
-      chip.classList.add('active');
-
-      const pct = parseFloat(chip.dataset.growth) || 20;
-      const base = plannerBaseline.baselineRevenue > 0 ? plannerBaseline.baselineRevenue : 25000000;
-      const target = Math.round((base * (1 + pct / 100)) / 500000) * 500000;
-
-      if (targetInput) {
-        targetInput.value = formatNumber(target);
-      }
-    });
-  });
-}
-
-/**
- * 3. Tự động định dạng dấu chấm phân cách hàng nghìn khi người dùng gõ
- */
-function setupInputFormatting() {
-  const targetInput = document.getElementById('target-revenue-input');
-  const chips = document.querySelectorAll('.growth-chip');
-
-  if (!targetInput) return;
-
-  targetInput.addEventListener('input', (e) => {
-    const rawDigits = e.target.value.replace(/\D/g, '');
-    if (!rawDigits) {
-      e.target.value = '';
-      return;
-    }
-    e.target.value = formatNumber(parseInt(rawDigits, 10));
-    // Hủy trạng thái active của preset nếu người dùng nhập số tùy biến
-    chips.forEach(c => c.classList.remove('active'));
-  });
-}
-
-/**
- * 4. Bắt sự kiện nút bấm thực thi phân rã mục tiêu bằng Gemini AI
- */
-function setupRunButton() {
-  const btnRun = document.getElementById('btn-run-planner');
-  if (!btnRun) return;
-
-  btnRun.addEventListener('click', async () => {
-    await executeGoalPlanning();
-  });
-}
 
 async function executeGoalPlanning() {
   const targetInput = document.getElementById('target-revenue-input');
@@ -168,12 +64,12 @@ function renderPlannerResults(plan) {
   const headline = document.getElementById('plan-headline-text');
   const growthPill = document.getElementById('plan-growth-pill');
 
-  if (headline) headline.textContent = `Kế Hoạch Doanh Thu: ${formatVND(plan.targetRevenue)}`;
+  if (headline) headline.textContent = `Mục tiêu ${formatVND(plan.targetRevenue)}`;
   if (growthPill) {
     growthPill.textContent = `${plan.growthRate >= 0 ? '+' : ''}${plan.growthRate}% TĂNG TRƯỞNG`;
-    growthPill.style.background = plan.growthRate >= 0 
-      ? 'linear-gradient(135deg, #10b981, #059669)' 
-      : 'linear-gradient(135deg, #f59e0b, #d97706)';
+    growthPill.style.background = plan.growthRate >= 0
+      ? '#047857'
+      : '#995209';
   }
 
   // B. 4 Thẻ KPI định lượng
@@ -206,6 +102,10 @@ function renderChannelQuotas(channels) {
   const container = document.getElementById('plan-channel-quotas-container');
   if (!container) return;
 
+  if (!channels.length) {
+    container.textContent = 'Chưa có doanh thu để phân bổ theo kênh.';
+    return;
+  }
   const channelMeta = {
     'Shopee': { icon: 'fa-solid fa-bag-shopping', color: '#f97316', bg: 'rgba(249, 115, 22, 0.15)' },
     'TikTok Shop': { icon: 'fa-brands fa-tiktok', color: '#ec4899', bg: 'rgba(236, 72, 153, 0.15)' },
@@ -222,20 +122,20 @@ function renderChannelQuotas(channels) {
         <div class="channel-quota-top">
           <div style="display:flex; align-items:center; gap:8px; font-weight:700; color:#0f172a; font-size:15px;">
             <i class="${meta.icon}" style="color:${meta.color}; font-size:16px;"></i>
-            <span>${ch.channel}</span>
+            <span>${escapeHtml(ch.channel)}</span>
           </div>
           <span class="channel-badge-pct" style="color:${meta.color}; background:${meta.bg};">
-            ${pct}% Quota
+            ${pct}%
           </span>
         </div>
         <div class="channel-stats-row">
           <div>
             <div style="font-size:11px; color:var(--text-muted); margin-bottom:2px;">Mục tiêu doanh thu:</div>
-            <div style="font-size:16px; font-weight:700; color:#0f172a; font-family:var(--font-mono);">${formatVND(ch.targetRevenue)}</div>
+            <div style="font-size:16px; font-weight:700; color:#0f172a; font-family:var(--font-body);">${formatVND(ch.targetRevenue)}</div>
           </div>
           <div style="text-align:right;">
             <div style="font-size:11px; color:var(--text-muted); margin-bottom:2px;">Chỉ tiêu đơn hàng:</div>
-            <div style="font-size:15px; font-weight:700; color:#34d399; font-family:var(--font-mono);">${ch.targetOrders} đơn</div>
+            <div style="font-size:15px; font-weight:700; color:#047857; font-family:var(--font-body);">${ch.targetOrders} đơn</div>
           </div>
         </div>
         <div class="channel-quota-bar-bg">
@@ -320,12 +220,6 @@ async function viewHistoryPlan(id) {
   }
 }
 
-// Format số có dấu chấm hàng nghìn
-function formatNumber(num) {
-  if (isNaN(num) || num === null) return '0';
-  return num.toString().replace(/\B(?=(\d{3})+(?!\d))/g, '.');
-}
-
 // Render Markdown sang HTML (đã escape HTML chống XSS)
 function renderMarkdown(text) {
   if (!text) return '';
@@ -334,11 +228,11 @@ function renderMarkdown(text) {
     .replace(/^### (.*$)/gim, '<h3>$1</h3>')
     .replace(/^## (.*$)/gim, '<h2>$1</h2>')
     .replace(/^# (.*$)/gim, '<h1>$1</h1>')
-    .replace(/#{1,6}\s*/g, '')
+
     .replace(/^---\s*$/gm, '<hr style="border:none; border-top:1px solid rgba(148,163,184,0.15); margin:18px 0;">')
     .replace(/\*\*(.*?)\*\*/gim, '<strong>$1</strong>')
     .replace(/\*(.*?)\*/gim, '<em>$1</em>')
-    .replace(/^&gt; (.*$)/gim, '<blockquote style="border-left:3px solid var(--accent-cyan); padding-left:12px; margin:10px 0; color:#cbd5e1;">$1</blockquote>')
+    .replace(/^&gt; (.*$)/gim, '<blockquote style="border-left:3px solid var(--accent-cyan); padding-left:12px; margin:10px 0; color:#475569;">$1</blockquote>')
     .replace(/^- (.*$)/gim, '<li style="margin-bottom:4px; margin-left:18px;">$1</li>')
     .replace(/\n\n/gim, '<br><br>')
     .replace(/\n/gim, '<br>');

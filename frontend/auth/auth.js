@@ -53,7 +53,7 @@ document.addEventListener('DOMContentLoaded', () => {
         showToast(err.message, 'error');
       } finally {
         submitBtn.disabled = false;
-        submitBtn.innerHTML = 'Đăng Nhập <i class="fa-solid fa-arrow-right"></i>';
+        submitBtn.innerHTML = 'Đăng nhập <i class="fa-solid fa-arrow-right"></i>';
       }
     });
   }

@@ -3,10 +3,14 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>AI Marketing & TikTok Script Studio | Hệ Thống Phân Tích Doanh Thu AI</title>
+  <title>Nội dung marketing | AI Business Gemini</title>
+  <link rel="icon" href="/frontend/assets/brand.svg">
   <link rel="stylesheet" href="/frontend/assets/css/main.css">
   <link rel="stylesheet" href="/frontend/dashboard/dashboard.css">
-  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+  <link rel="stylesheet" href="/frontend/assets/icons/css/fontawesome.min.css">
+  <link rel="stylesheet" href="/frontend/assets/icons/css/solid.min.css">
+  <link rel="stylesheet" href="/frontend/assets/icons/css/regular.min.css">
+  <link rel="stylesheet" href="/frontend/assets/icons/css/brands.min.css">
   <script>
     (function() {
       const userStr = localStorage.getItem('dacn_user');
@@ -265,128 +269,37 @@
       .studio-tabs { overflow-x: auto; }
       .studio-tab-btn { flex: 0 0 auto; white-space: nowrap; }
     }
+    .studio-tabs { display:flex; overflow-x:auto; gap:5px; }
+    .studio-tab-btn { padding:10px 12px; flex:none; font-size:13px; font-weight:600; }
+    .scene-card,.studio-grid { overflow-wrap:anywhere; }
+    .scene-header { flex-wrap:wrap; gap:5px; }
+    @media (min-width:1181px) and (max-width:1400px) {
+      .studio-grid { grid-template-columns:320px minmax(0,1fr); }
+      .history-column-card { grid-column:1/-1; position:static !important; }
+    }
+    @media (max-width:480px) {
+      .studio-tab-btn { padding:9px; }
+      .studio-tab-btn i { display:none; }
+    }
   </style>
+  <link rel="stylesheet" href="/frontend/ai/revenue-ai.css">
 </head>
 <body>
   <div class="app-layout">
     <!-- SIDEBAR -->
-    <aside class="sidebar">
-      <div class="sidebar-header">
-        <div class="logo-badge">
-          <i class="fa-solid fa-chart-simple"></i>
-        </div>
-        <div class="logo-text">
-          <h2>REVENUE SYSTEM</h2>
-          <span>Business Portal</span>
-        </div>
-      </div>
-      <nav class="sidebar-nav">
-        <!-- NHÓM 1: BÁO CÁO & THỐNG KÊ -->
-        <div class="nav-group" id="nav-group-analytics">
-          <div class="nav-section-title">
-            <i class="fa-solid fa-chart-pie"></i> Báo Cáo & Thống Kê
-          </div>
-          <a href="/frontend/dashboard/dashboard.html" class="nav-link ">
-            <i class="fa-solid fa-chart-line"></i>
-            <span>Tổng Quan Doanh Thu</span>
-          </a>
-          <a href="/frontend/dashboard/pivot-table.html" class="nav-link ">
-            <i class="fa-solid fa-table-cells"></i>
-            <span>Phân Tích Đa Chiều</span>
-            <span class="badge-tag" style="background:#0284c7; color:#fff; font-size:10px; padding:2px 6px; border-radius:4px; margin-left:auto;">PIVOT</span>
-          </a>
-          <a href="/frontend/customers/customer-rfm.html" class="nav-link ">
-            <i class="fa-solid fa-users-viewfinder"></i>
-            <span>Phân Khúc Khách Hàng</span>
-          </a>
-          <a href="/frontend/financial/pnl-report.html" class="nav-link ">
-            <i class="fa-solid fa-file-invoice-dollar"></i>
-            <span>Báo Cáo P&L (Tài Chính)</span>
-          </a>
-        </div>
-        <!-- NHÓM 2: VẬN HÀNH & BÁN HÀNG -->
-        <div class="nav-group" id="nav-group-operations">
-          <div class="nav-section-title" id="title-operations">
-            <i class="fa-solid fa-cart-shopping"></i> Vận Hành & Bán Hàng
-          </div>
-          <a href="/frontend/orders/orders.html" class="nav-link ">
-            <i class="fa-solid fa-cart-flatbed"></i>
-            <span>Quản Lý Đơn Hàng</span>
-          </a>
-          <a href="/frontend/products/products.html" class="nav-link ">
-            <i class="fa-solid fa-boxes-stacked"></i>
-            <span>Kho Hàng & Sản Phẩm</span>
-          </a>
-        </div>
-        <!-- NHÓM 3: TRÍ TUỆ NHÂN TẠO (AI) -->
-        <div class="nav-group" id="nav-group-ai">
-          <div class="nav-section-title" id="title-ai">
-            <i class="fa-solid fa-wand-magic-sparkles"></i> Trí Tuệ Nhân Tạo (AI)
-          </div>
-          <a href="/frontend/ai/index.html" class="nav-link ">
-            <i class="fa-solid fa-bullseye"></i>
-            <span>Lập Kế Hoạch Doanh Thu</span>
-            <span class="badge-tag badge-dss">DSS</span>
-          </a>
-          <a href="/frontend/ai/index.html" class="nav-link ">
-            <i class="fa-solid fa-lightbulb"></i>
-            <span>Chiến Lược Giá & Combo</span>
-            <span class="badge-tag badge-pro">PRO</span>
-          </a>
-          <a href="/frontend/ai/index.html" class="nav-link active">
-            <i class="fa-solid fa-clapperboard"></i>
-            <span>AI Marketing Studio</span>
-            <span class="badge-tag badge-admin" style="background:#818cf8; color:#fff;">STUDIO</span>
-          </a>
-          <a href="/frontend/ai/index.html" class="nav-link ">
-            <i class="fa-solid fa-comments"></i>
-            <span>Trợ Lý AI Doanh Nghiệp</span>
-            <span class="badge-tag badge-chat">COPILOT</span>
-          </a>
-        </div>
-        <!-- NHÓM 4: CẤU HÌNH HỆ THỐNG (CHỈ ADMIN) -->
-        <div class="nav-group" id="nav-group-admin" style="display:none;">
-          <div class="nav-section-title">
-            <i class="fa-solid fa-gear"></i> Cấu Hình Hệ Thống
-          </div>
-          <a href="/frontend/users/users.html" class="nav-link ">
-            <i class="fa-solid fa-users-gear"></i>
-            <span>Quản Trị Người Dùng</span>
-            <span class="badge-tag badge-admin">ADMIN</span>
-          </a>
-        </div>
-      </nav>
-      <div class="sidebar-footer">
-        <div class="user-snippet">
-          <div class="avatar-circle" id="sidebar-user-avatar">U</div>
-          <div class="user-meta">
-            <span class="name" id="sidebar-user-name">Đang tải...</span>
-            <span class="role" id="sidebar-user-role">...</span>
-          </div>
-        </div>
-        <button class="btn-logout" onclick="logout()" title="Đăng xuất">
-          <i class="fa-solid fa-arrow-right-from-bracket"></i>
-        </button>
-      </div>
-    </aside>
+    <aside class="sidebar" id="app-sidebar" aria-label="Điều hướng chính"></aside>
 
     <!-- NỘI DUNG CHÍNH -->
     <main class="main-wrapper">
       <header class="top-navbar">
-        <div class="page-title">
-          <h1>AI Marketing & TikTok Script Studio 🎬</h1>
-          <p>Tự động xuất bản kịch bản Video TikTok 30s, bài viết quảng cáo Facebook Ads AIDA và bộ từ khóa SEO từ dữ liệu sản phẩm</p>
-        </div>
-        <div class="nav-actions">
-          <a href="/frontend/dashboard/dashboard.html" class="btn btn-secondary">
-            <i class="fa-solid fa-chart-line" style="color:var(--accent-primary); margin-right:6px;"></i> Xem Top Sản Phẩm Doanh Thu
-          </a>
-        </div>
+        <div class="page-title"><h1>AI Business Gemini</h1></div>
+
       </header>
+      <nav class="ai-tools" aria-label="Công cụ kinh doanh"></nav>
 
       <div class="content-body">
         <div class="studio-grid">
-          
+
           <!-- CỘT TRÁI: BỘ ĐIỀU KHIỂN & CHỌN SẢN PHẨM -->
           <div class="glass-card" style="padding: 22px; background:#fff; border:1px solid var(--border-card); border-radius:var(--radius-md); box-shadow:var(--shadow-sm);">
             <div style="display:flex; align-items:center; gap:8px; margin-bottom:18px; padding-bottom:12px; border-bottom:1px solid #f1f5f9;">
@@ -394,7 +307,7 @@
                 <i class="fa-solid fa-sliders"></i>
               </div>
               <div>
-                <h3 style="font-size:15px; font-weight:700; color:var(--text-primary); margin:0;">Thiết Lập Chiến Dịch</h3>
+                <h3 style="font-size:15px; font-weight:700; color:var(--text-primary); margin:0;">Thiết lập chiến dịch</h3>
                 <span style="font-size:11.5px; color:var(--text-muted);">Cung cấp thông tin sản phẩm cho Gemini</span>
               </div>
             </div>
@@ -427,7 +340,7 @@
             </div>
 
             <div class="form-group-custom">
-              <label class="form-label-custom">Khách hàng mục tiêu (Target Audience):</label>
+              <label class="form-label-custom">Khách hàng mục tiêu:</label>
               <input type="text" id="input-target-audience" class="input-field" placeholder="Ví dụ: Người tập thể thao, dân văn phòng trẻ 20-35 tuổi...">
             </div>
 
@@ -438,28 +351,28 @@
                 <label class="pill-radio-item">
                   <input type="radio" name="campaign_goal" value="sales_boost" checked>
                   <div class="pill-radio-box">
-                    <b>🚀 Tăng Tốc Doanh Số</b>
+                    <b>Tăng doanh số</b>
                     <span>Kích thích mua ngay</span>
                   </div>
                 </label>
                 <label class="pill-radio-item">
                   <input type="radio" name="campaign_goal" value="clearance">
                   <div class="pill-radio-box">
-                    <b>⚡ Xả Hàng Tồn Kho</b>
+                    <b>Xả hàng tồn</b>
                     <span>Giảm giá sâu có hạn</span>
                   </div>
                 </label>
                 <label class="pill-radio-item">
                   <input type="radio" name="campaign_goal" value="brand_launch">
                   <div class="pill-radio-box">
-                    <b>✨ Ra Mắt Mẫu Mới</b>
+                    <b>Ra mắt mẫu mới</b>
                     <span>Gây tò mò & uy tín</span>
                   </div>
                 </label>
                 <label class="pill-radio-item">
                   <input type="radio" name="campaign_goal" value="retargeting">
                   <div class="pill-radio-box">
-                    <b>🔄 Kéo Khách Cũ</b>
+                    <b>Khách cũ</b>
                     <span>Tri ân & Voucher</span>
                   </div>
                 </label>
@@ -473,28 +386,28 @@
                 <label class="pill-radio-item">
                   <input type="radio" name="campaign_tone" value="trendy" checked>
                   <div class="pill-radio-box">
-                    <b>🔥 TikTok Gen Z</b>
+                    <b>TikTok Gen Z</b>
                     <span>Hài hước, bắt trend</span>
                   </div>
                 </label>
                 <label class="pill-radio-item">
                   <input type="radio" name="campaign_tone" value="expert">
                   <div class="pill-radio-box">
-                    <b>👔 Chuyên Gia</b>
+                    <b>Chuyên gia</b>
                     <span>Khoa học, phân tích</span>
                   </div>
                 </label>
                 <label class="pill-radio-item">
                   <input type="radio" name="campaign_tone" value="fomo">
                   <div class="pill-radio-box">
-                    <b>⏳ Giục Giã FOMO</b>
+                    <b>Khẩn trương</b>
                     <span>Sợ lỡ cơ hội, sắp hết</span>
                   </div>
                 </label>
                 <label class="pill-radio-item">
                   <input type="radio" name="campaign_tone" value="storytelling">
                   <div class="pill-radio-box">
-                    <b>❤️ Kể Chuyện Cảm Xúc</b>
+                    <b>Kể chuyện</b>
                     <span>Chạm vào nỗi đau</span>
                   </div>
                 </label>
@@ -503,13 +416,13 @@
 
             <!-- NÚT GENERATE CHÍNH -->
             <button id="btn-generate-campaign" class="btn btn-primary" style="width:100%; height:44px; font-size:14px; font-weight:700; margin-top:10px; display:flex; align-items:center; justify-content:center; gap:8px;" onclick="generateCampaign()">
-              <i class="fa-solid fa-wand-magic-sparkles"></i> Xuất Bản Kịch Bản & Content (Gemini)
+              <i class="fa-solid fa-chart-line"></i> Tạo nội dung
             </button>
           </div>
 
           <!-- CỘT PHẢI: STUDIO SẢN XUẤT NỘI DUNG (KẾT QUẢ AI) -->
           <div class="glass-card" style="padding: 24px; background:#fff; border:1px solid var(--border-card); border-radius:var(--radius-md); box-shadow:var(--shadow-sm); min-height:600px;">
-            
+
             <!-- TRẠNG THÁI CHỜ BAN ĐẦU -->
             <div id="studio-empty-state" style="text-align:center; padding: 70px 20px;">
               <div style="width:72px; height:72px; border-radius:50%; background:#eff6ff; color:var(--accent-primary); display:inline-flex; align-items:center; justify-content:center; font-size:32px; margin-bottom:16px;">
@@ -541,7 +454,7 @@
 
             <!-- KHUNG KẾT QUẢ KHI CÓ DATA -->
             <div id="studio-result-container" style="display:none;">
-              
+
               <!-- THANH HEADER KẾT QUẢ -->
               <div style="display:flex; justify-content:space-between; align-items:flex-start; margin-bottom:18px; padding-bottom:16px; border-bottom:1px solid #f1f5f9; flex-wrap:wrap; gap:12px;">
                 <div>
@@ -558,10 +471,10 @@
 
                 <div style="display:flex; gap:8px; align-items:center;">
                   <button class="btn btn-secondary" style="font-size:12.5px; padding:6px 14px; font-weight:600;" onclick="copyCurrentTabContent()" title="Sao chép nội dung">
-                    <i class="fa-regular fa-copy"></i> Sao Chép
+                    <i class="fa-regular fa-copy"></i> Sao chép
                   </button>
                   <button class="btn btn-secondary" style="font-size:12.5px; padding:6px 14px; font-weight:600;" onclick="exportScriptText()" title="Tải file text">
-                    <i class="fa-solid fa-download"></i> Tải File (.txt)
+                    <i class="fa-solid fa-download"></i> Tải tệp (.txt)
                   </button>
                 </div>
               </div>
@@ -569,13 +482,13 @@
               <!-- THANH CHUYỂN TABS -->
               <div class="studio-tabs">
                 <button class="studio-tab-btn active" onclick="switchStudioTab('tiktok')" id="tab-btn-tiktok">
-                  <i class="fa-brands fa-tiktok"></i> Kịch Bản TikTok Shop 30s
+                  <i class="fa-brands fa-tiktok"></i> TikTok
                 </button>
                 <button class="studio-tab-btn" onclick="switchStudioTab('facebook')" id="tab-btn-facebook">
-                  <i class="fa-brands fa-facebook"></i> Bài Viết Facebook Ads AIDA
+                  <i class="fa-brands fa-facebook"></i> Facebook
                 </button>
                 <button class="studio-tab-btn" onclick="switchStudioTab('seo')" id="tab-btn-seo">
-                  <i class="fa-solid fa-magnifying-glass"></i> SEO & Hashtags Thịnh Hành
+                  <i class="fa-solid fa-magnifying-glass"></i> SEO
                 </button>
               </div>
 
@@ -616,7 +529,7 @@
                   </div>
                   <div style="background:#f0f2f5; padding:12px 16px; display:flex; justify-content:space-between; align-items:center; border-top:1px solid #e4e6eb;">
                     <span id="fb-post-cta" style="font-weight:700; font-size:13px; color:#1877f2;">MUA NGAY HÔM NAY</span>
-                    <button class="btn btn-primary" style="padding:6px 14px; font-size:12.5px;" onclick="copyFacebookPost()">Sao Chép Bài Đăng</button>
+                    <button class="btn btn-primary" style="padding:6px 14px; font-size:12.5px;" onclick="copyFacebookPost()">Sao chép Bài Đăng</button>
                   </div>
                 </div>
               </div>
@@ -630,7 +543,7 @@
                   </h4>
                   <div style="display:flex; gap:10px;">
                     <input type="text" id="seo-shopee-title" class="input-field" readonly style="font-weight:600; background:#f8fafc;">
-                    <button class="btn btn-secondary" onclick="copyShopeeTitle()" style="white-space:nowrap;">Sao Chép</button>
+                    <button class="btn btn-secondary" onclick="copyShopeeTitle()" style="white-space:nowrap;">Sao chép</button>
                   </div>
                   <span style="font-size:11.5px; color:var(--text-muted); margin-top:4px; display:block;" id="seo-title-count">Độ dài: ... ký tự</span>
                 </div>
@@ -668,7 +581,7 @@
                   <i class="fa-solid fa-clock-rotate-left"></i>
                 </div>
                 <div>
-                  <h3 style="font-size:14px; font-weight:700; color:var(--text-primary); margin:0;">Lịch Sử Kịch Bản</h3>
+                  <h3 style="font-size:14px; font-weight:700; color:var(--text-primary); margin:0;">Kịch bản đã lưu</h3>
                   <span style="font-size:11px; color:var(--text-muted);" id="history-total-count">Đã lưu trữ</span>
                 </div>
               </div>
@@ -692,4 +605,3 @@
   <script src="/frontend/ai/marketing-studio.js?v=20261103_05"></script>
 </body>
 </html>
-

@@ -107,9 +107,14 @@ def get_channels(days: int = Query(180, ge=1, le=720), view_user_id: Optional[in
 
 
 @router.get("/top-products")
-def get_top_products(limit: int = Query(8, ge=1, le=50), view_user_id: Optional[int] = Query(None), user: dict = Depends(get_current_user)):
+def get_top_products(
+    limit: int = Query(8, ge=1, le=50),
+    view_user_id: Optional[int] = Query(None),
+    user: dict = Depends(get_current_user),
+    days: Optional[int] = Query(None, ge=1, le=720),
+):
     target_user_id = _resolve_target_user(user, view_user_id)
-    data = AnalyticsService.get_top_products(limit, user_id=target_user_id)
+    data = AnalyticsService.get_top_products(limit, user_id=target_user_id, days=days)
     if user.get("role") in ["sales", "user"]:
         for p in data:
             p.pop("cost_price", None)

@@ -188,7 +188,7 @@ async function generateCampaign() {
   } finally {
     if (btnGenerate) {
       btnGenerate.disabled = false;
-      btnGenerate.innerHTML = '<i class="fa-solid fa-wand-magic-sparkles"></i> Xuất Bản Kịch Bản & Content (Gemini)';
+      btnGenerate.innerHTML = '<i class="fa-solid fa-chart-line"></i> Tạo nội dung';
     }
   }
 }

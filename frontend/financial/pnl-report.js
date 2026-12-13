@@ -186,7 +186,7 @@ function renderPnlStatementTable(items) {
 
     return `
       <tr class="${rowClass}">
-        <td style="font-family:monospace; font-weight:700; color:#64748b;">${item.code}</td>
+        <td style="font-family:var(--font-body); font-weight:700; color:#64748b;">${item.code}</td>
         <td>${item.label}</td>
         <td style="text-align:right; font-weight:700;">${valStr}</td>
         <td style="text-align:right; font-weight:600; color:#475569;">${item.share_pct}%</td>

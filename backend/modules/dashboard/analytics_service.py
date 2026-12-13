@@ -123,6 +123,7 @@ class AnalyticsService:
             SELECT 
                 channel,
                 COUNT(id) as order_count,
+                SUM(CASE WHEN status = 'completed' THEN 1 ELSE 0 END) as completed_count,
                 COALESCE(SUM(CASE WHEN status = 'completed' THEN net_amount ELSE 0 END), 0) as total_revenue
             FROM orders
             WHERE order_date >= ?
@@ -145,7 +146,7 @@ class AnalyticsService:
         return rows
 
     @staticmethod
-    def get_top_products(limit: int = 8, user_id: Optional[int] = None) -> list:
+    def get_top_products(limit: int = 8, user_id: Optional[int] = None, days: Optional[int] = None) -> list:
         conn = get_db_connection()
         cursor = conn.cursor()
 
@@ -171,6 +172,10 @@ class AnalyticsService:
         if user_id:
             sql += " AND o.user_id = ?"
             params.append(user_id)
+
+        if days is not None:
+            sql += " AND o.order_date >= ?"
+            params.append((datetime.now() - timedelta(days=days)).strftime("%Y-%m-%d %H:%M:%S"))
 
         pagination = sql_paginate(int(limit))
         sql += f"""
@@ -307,22 +312,17 @@ class AnalyticsService:
     @staticmethod
     def get_planning_baseline(days: int = 30, user_id: Optional[int] = None) -> dict:
         kpis = AnalyticsService.get_kpis(days, user_id=user_id)
-        actual_days = days
-        if kpis["totalRevenue"] == 0:
-            kpis = AnalyticsService.get_kpis(60, user_id=user_id)
-            actual_days = 60
-
-        channels = AnalyticsService.get_channel_breakdown(actual_days, user_id=user_id)
-        top_products = AnalyticsService.get_top_products(5, user_id=user_id)
+        channels = AnalyticsService.get_channel_breakdown(days, user_id=user_id)
+        top_products = AnalyticsService.get_top_products(5, user_id=user_id, days=days)
         inventory_alerts = AnalyticsService.get_inventory_alerts(40, user_id=user_id)
 
         total_rev = kpis["totalRevenue"]
         for ch in channels:
             ch["share_percent"] = round((ch["total_revenue"] / total_rev * 100), 1) if total_rev > 0 else 0.0
-            ch["aov"] = round(ch["total_revenue"] / ch["order_count"]) if ch["order_count"] > 0 else 0
+            ch["aov"] = round(ch["total_revenue"] / ch["completed_count"]) if ch["completed_count"] else 0
 
         return {
-            "baselineDays": actual_days,
+            "baselineDays": days,
             "baselineRevenue": kpis["totalRevenue"],
             "baselineProfit": kpis["grossProfit"],
             "baselineMargin": kpis["profitMargin"],
@@ -426,5 +426,3 @@ class AnalyticsService:
                 "forecast_days": forecast_days,
             },
         }
-
-

@@ -129,7 +129,8 @@ def get_copilot_history(user: dict = Depends(get_current_user)):
 def clear_copilot_history(user: dict = Depends(get_current_user)):
     try:
         user_id = int(user["sub"])
-        GeminiService.clear_chat_history(user_id=user_id)
+        if not GeminiService.clear_chat_history(user_id=user_id):
+            raise RuntimeError("Không thể xóa lịch sử trò chuyện.")
         return {"success": True, "message": "Đã xóa toàn bộ lịch sử chat."}
     except Exception as e:
         raise HTTPException(status_code=500, detail=str(e))
@@ -281,4 +282,3 @@ def delete_marketing_history(history_id: int, user: dict = Depends(require_roles
         return {"success": True, "message": "Đã xóa bản ghi lịch sử."}
     except Exception as e:
         return {"success": False, "message": str(e)}
-

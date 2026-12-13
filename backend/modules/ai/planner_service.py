@@ -11,6 +11,8 @@ Tách riêng module xử lý nghiệp vụ Lập Kế Hoạch Kinh Doanh:
 """
 
 import json
+from math import ceil
+from backend.modules.ai.quotas import channel_targets
 from datetime import datetime
 from backend.config.db import execute_insert_and_get_id, get_db_connection
 from backend.config.ai_config import generate_ai_response, is_ai_ready, GEMINI_MODEL
@@ -38,26 +40,12 @@ class PlannerService:
         # 1. Tính toán định lượng cơ bản
         growth_rate = round(((target_revenue - baseline_rev) / baseline_rev) * 100, 1) if baseline_rev > 0 else 0.0
         target_aov = round(current_aov * 1.05)  # Kỳ vọng tăng 5% AOV qua kỹ thuật bán kèm combo
-        required_orders = round(target_revenue / target_aov) if target_aov > 0 else 0
+        required_orders = ceil(target_revenue / target_aov) if target_aov > 0 else 0
         daily_target = round(target_revenue / days) if days > 0 else 0
 
         # 2. Phân bổ hạn mức (Quota) cho 4 kênh bán lẻ dựa trên tỷ trọng lịch sử
-        channel_quotas = []
-        for ch in channels:
-            ch_name = ch.get("channel", "Khác")
-            share = (ch.get("share_percent", 0.0) or 0.0) / 100.0
-            ch_target_rev = round(target_revenue * share)
-            ch_aov = ch.get("aov", 0) or target_aov
-            ch_target_orders = round(ch_target_rev / ch_aov) if ch_aov > 0 else 0
-            channel_quotas.append({
-                "channel": ch_name,
-                "sharePercent": ch.get("share_percent", 0.0),
-                "targetRevenue": ch_target_rev,
-                "targetOrders": ch_target_orders,
-                "currentAov": ch_aov
-            })
+        channel_quotas = channel_targets(channels, target_revenue, required_orders)
 
-        # 3. Xây dựng ngữ cảnh Prompt Engineering chuyên sâu
         system_instruction = (
             "Bạn là Giám đốc Chiến lược Doanh thu cấp cao (Chief Revenue Officer). "
             "Nhiệm vụ của bạn là lập kế hoạch phân rã mục tiêu doanh thu và xây dựng lộ trình hành động 4 tuần "

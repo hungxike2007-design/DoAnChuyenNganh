@@ -65,7 +65,7 @@ const segmentConfig = {
     border: '#2563eb',
     bg: '#eff6ff',
     badgeClass: 'badge-dss',
-    icon: 'fa-sparkles',
+    icon: 'fa-chart-simple',
     title: 'Phân Khúc Khách Hàng Mới (New)',
     desc: 'Khách hàng mới phát sinh đơn đầu tiên',
     goal: 'Mục tiêu: Tạo thiện cảm dịch vụ và thúc đẩy phát sinh đơn hàng thứ 2',
@@ -156,11 +156,11 @@ function renderSegmentCards(segments) {
         <p style="font-size:12px; color:var(--text-secondary); line-height:1.4; margin-bottom:12px; min-height:34px;">
           ${cfg.desc}
         </p>
-        <div style="font-family:var(--font-mono, 'JetBrains Mono', monospace); font-variant-numeric:tabular-nums; font-size:21px; font-weight:800; color:${cfg.color}; margin-bottom:2px; letter-spacing:-0.03em;">
+        <div style="font-family:var(--font-body); font-variant-numeric:tabular-nums; font-size:21px; font-weight:800; color:${cfg.color}; margin-bottom:2px; letter-spacing:-0.03em;">
           ${formatVND(s.total_revenue)}
         </div>
         <div style="display:flex; justify-content:space-between; align-items:center; font-size:11px; color:var(--text-muted); padding-top:6px; border-top:1px dashed var(--border-card);">
-          <span>TB/khách: <b style="font-family:var(--font-mono); font-variant-numeric:tabular-nums;">${formatVND(s.avg_spent)}</b></span>
+          <span>TB/khách: <b style="font-family:var(--font-body); font-variant-numeric:tabular-nums;">${formatVND(s.avg_spent)}</b></span>
           <span style="color:${cfg.color}; font-weight:600;"><i class="fa-solid fa-arrow-pointer"></i> ${isActive ? 'Hủy chọn' : 'Bấm để lọc'}</span>
         </div>
       </div>
@@ -304,10 +304,10 @@ function renderCustomersTable(customers) {
         <td>
           ${dateHtml}
         </td>
-        <td style="font-weight:700; text-align:center; color:var(--text-primary); font-size:13px; font-family:var(--font-mono); font-variant-numeric:tabular-nums;">
+        <td style="font-weight:700; text-align:center; color:var(--text-primary); font-size:13px; font-family:var(--font-body); font-variant-numeric:tabular-nums;">
           ${c.orders_count} đơn
         </td>
-        <td style="font-weight:800; color:var(--accent-emerald); font-size:14px; font-family:var(--font-mono); font-variant-numeric:tabular-nums;">
+        <td style="font-weight:800; color:var(--accent-emerald); font-size:14px; font-family:var(--font-body); font-variant-numeric:tabular-nums;">
           ${formatVND(c.total_spent)}
         </td>
         <td style="text-align:center;">

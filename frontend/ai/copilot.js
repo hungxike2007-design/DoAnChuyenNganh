@@ -5,10 +5,18 @@
  */
 
 let chatHistory = [];
+let busy = false;
+
+function setBusy(value) {
+  busy = value;
+  document.querySelectorAll('#btn-clear-chat, #btn-send-message, .suggestion-pill').forEach(button => {
+    button.disabled = value;
+  });
+}
 
 function getStorageKey() {
   const user = getUser();
-  const id = user ? (user.id || user.sub || user.email) : 'default';
+  const id = user ? (user.id || user.user_id || user.sub || user.email) : 'default';
   return `dacn_chat_history_${id}`;
 }
 
@@ -24,16 +32,13 @@ function renderAllHistory(messages) {
   const messagesArea = document.getElementById('chat-messages');
   if (!messagesArea) return;
 
-  const defaultGreeting = `
-    <div class="chat-bubble assistant">
-      <div class="chat-avatar"><i class="fa-solid fa-brain"></i></div>
-      <div class="chat-content">
-        Xin chào! Tôi là <strong>AI Business Copilot</strong> được kết nối trực tiếp với cơ sở dữ liệu bán hàng của bạn. 
-        Bạn có thể hỏi tôi bất cứ điều gì về doanh thu, kênh bán, hàng tồn kho hoặc nhờ tôi gợi ý chiến lược tăng trưởng!
-      </div>
-    </div>
-  `;
-  messagesArea.innerHTML = defaultGreeting;
+  messagesArea.replaceChildren();
+  if (!messages?.length) {
+    const intro = document.createElement('div');
+    intro.className = 'chat-intro';
+    intro.innerHTML = '<h2>Hỏi về dữ liệu kinh doanh</h2><p>Bạn có thể so sánh doanh thu giữa các kênh, tìm sản phẩm bán chạy hoặc kiểm tra hàng tồn kho.</p>';
+    messagesArea.appendChild(intro);
+  }
 
   chatHistory = [];
   if (Array.isArray(messages)) {
@@ -48,6 +53,8 @@ function renderAllHistory(messages) {
 document.addEventListener('DOMContentLoaded', async () => {
   if (!requireAuth()) return;
 
+  renderAllHistory([]);
+  setBusy(true);
   // 1. Phục hồi ngay lịch sử từ LocalStorage để không bị trễ khi chuyển tab
   try {
     const cached = localStorage.getItem(getStorageKey());
@@ -64,7 +71,7 @@ document.addEventListener('DOMContentLoaded', async () => {
   // 2. Đồng bộ dữ liệu lịch sử chuẩn xác từ CSDL SQL Server theo tài khoản
   try {
     const res = await apiRequest('/api/ai/copilot/history');
-    if (res.success && Array.isArray(res.data) && res.data.length > 0) {
+    if (res.success && Array.isArray(res.data)) {
       renderAllHistory(res.data);
       saveChatLocally();
     }
@@ -72,6 +79,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     console.warn('Chưa nạp được lịch sử từ máy chủ:', e);
   }
 
+  setBusy(false);
   const chatInput = document.getElementById('chat-input');
   const sendBtn = document.getElementById('btn-send-message');
   const clearBtn = document.getElementById('btn-clear-chat');
@@ -79,8 +87,8 @@ document.addEventListener('DOMContentLoaded', async () => {
 
   if (sendBtn && chatInput) {
     sendBtn.addEventListener('click', sendMessage);
-    chatInput.addEventListener('keypress', (e) => {
-      if (e.key === 'Enter') {
+    chatInput.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter' && !e.isComposing) {
         sendMessage();
       }
     });
@@ -95,23 +103,26 @@ document.addEventListener('DOMContentLoaded', async () => {
         cancelText: 'Hủy Bỏ',
         type: 'danger'
       });
-      if (!confirmed) return;
-      chatHistory = [];
-      localStorage.removeItem(getStorageKey());
-      renderAllHistory([]);
+      if (!confirmed || busy) return;
+      setBusy(true);
       try {
-        await apiRequest('/api/ai/copilot/history', { method: 'DELETE' });
+        const res = await apiRequest('/api/ai/copilot/history', { method: 'DELETE' });
+        if (!res.success) throw new Error('Không thể xóa lịch sử.');
+        localStorage.removeItem(getStorageKey());
+        renderAllHistory([]);
+        showToast('Đã xóa lịch sử trò chuyện.', 'info');
       } catch (err) {
-        console.warn('Lỗi xóa trên server:', err);
+        showToast(err.message, 'error');
+      } finally {
+        setBusy(false);
       }
-      showToast('Đã xóa sạch lịch sử trò chuyện!', 'info');
     });
   }
 
   suggestionPills.forEach(pill => {
     pill.addEventListener('click', () => {
       if (chatInput) {
-        chatInput.value = pill.textContent.trim();
+        chatInput.value = pill.dataset.query;
         sendMessage();
       }
     });
@@ -133,7 +144,9 @@ async function sendMessage() {
   const messagesArea = document.getElementById('chat-messages');
   const query = chatInput.value.trim();
 
-  if (!query) return;
+  if (!query || busy) return;
+  setBusy(true);
+  messagesArea.querySelector('.chat-intro')?.remove();
 
   // 1. Thêm tin nhắn của User
   appendMessage('user', query);
@@ -154,7 +167,8 @@ async function sendMessage() {
 
     loadingBubble.remove();
 
-    if (res.success && res.data) {
+    if (!res.success || !res.data?.reply) throw new Error('Không có nội dung trả lời.');
+    if (res.data) {
       appendMessage('assistant', res.data.reply);
       chatHistory.push({ sender: 'user', message: query });
       chatHistory.push({ sender: 'assistant', message: res.data.reply });
@@ -162,7 +176,10 @@ async function sendMessage() {
     }
   } catch (err) {
     loadingBubble.remove();
-    appendMessage('assistant', '⚠️ Xin lỗi, đã xảy ra lỗi khi kết nối với AI: ' + err.message);
+    appendMessage('assistant', 'Không nhận được câu trả lời. ' + err.message);
+    if (!chatInput.value) chatInput.value = query;
+  } finally {
+    setBusy(false);
   }
 
   messagesArea.scrollTop = messagesArea.scrollHeight;
@@ -173,7 +190,7 @@ function appendMessage(sender, text) {
   const bubble = document.createElement('div');
   bubble.className = `chat-bubble ${sender}`;
 
-  const avatar = sender === 'user' ? '<i class="fa-solid fa-user"></i>' : '<i class="fa-solid fa-brain"></i>';
+  const avatar = sender === 'user' ? '<i class="fa-solid fa-user"></i>' : '<i class="fa-solid fa-chart-simple"></i>';
 
   bubble.innerHTML = `
     <div class="chat-avatar">${avatar}</div>
@@ -190,10 +207,10 @@ function appendLoadingBubble() {
   const bubble = document.createElement('div');
   bubble.className = 'chat-bubble assistant';
   bubble.innerHTML = `
-    <div class="chat-avatar"><i class="fa-solid fa-brain"></i></div>
+    <div class="chat-avatar"><i class="fa-solid fa-chart-simple"></i></div>
     <div class="chat-content" style="display:flex; align-items:center; gap:8px;">
       <i class="fa-solid fa-spinner fa-spin"></i>
-      <span>Gemini AI đang tra cứu dữ liệu & suy luận...</span>
+      <span>Đang tra cứu dữ liệu…</span>
     </div>
   `;
   messagesArea.appendChild(bubble);
@@ -206,9 +223,9 @@ function formatChatContent(text) {
     '&': '&amp;', '<': '&lt;', '>': '&gt;', '\"': '&quot;', "'": '&#39;'
   }[ch]));
   return escapeHTML(text)
-    .replace(/#{1,6}\s*/g, '')
+    .replace(/^#{1,6}[ \t]+/gm, '')
     .replace(/^---\s*$/gm, '')
     .replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>')
     .replace(/\*(.*?)\*/g, '<em>$1</em>')
-    .replace(/\n/g, '<br>');
+    .replace(/(?:\r?\n){3,}/g, '\n\n').replace(/\n/g, '<br>');
 }

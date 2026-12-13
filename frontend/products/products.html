@@ -3,10 +3,14 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Sản Phẩm & Quản Lý Kho Hàng | Hệ Thống Phân Tích Doanh Thu AI</title>
+  <title>Sản phẩm và tồn kho | AI Business Gemini</title>
+  <link rel="icon" href="/frontend/assets/brand.svg">
   <link rel="stylesheet" href="/frontend/assets/css/main.css">
   <link rel="stylesheet" href="/frontend/dashboard/dashboard.css">
-  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+  <link rel="stylesheet" href="/frontend/assets/icons/css/fontawesome.min.css">
+  <link rel="stylesheet" href="/frontend/assets/icons/css/solid.min.css">
+  <link rel="stylesheet" href="/frontend/assets/icons/css/regular.min.css">
+  <link rel="stylesheet" href="/frontend/assets/icons/css/brands.min.css">
   <style>
     .custom-table th {
       color: #475569 !important;
@@ -45,127 +49,23 @@
     
     <!-- SIDEBAR ĐIỀU HƯỚNG -->
     <!-- SIDEBAR ĐIỀU HƯỚNG (PHÂN NHÓM CHỨC NĂNG RÕ RÀNG) -->
-    <aside class="sidebar">
-      <div class="sidebar-header">
-        <div class="logo-badge">
-          <i class="fa-solid fa-chart-simple"></i>
-        </div>
-        <div class="logo-text">
-          <h2>REVENUE SYSTEM</h2>
-          <span>Business Portal</span>
-        </div>
-      </div>
-
-      <nav class="sidebar-nav">
-        <!-- NHÓM 1: BÁO CÁO & THỐNG KÊ -->
-        <div class="nav-group" id="nav-group-analytics">
-          <div class="nav-section-title">
-            <i class="fa-solid fa-chart-pie"></i> Báo Cáo & Thống Kê
-          </div>
-          <a href="/frontend/dashboard/dashboard.html" class="nav-link ">
-            <i class="fa-solid fa-chart-line"></i>
-            <span>Tổng Quan Doanh Thu</span>
-          </a>
-          <a href="/frontend/dashboard/pivot-table.html" class="nav-link">
-            <i class="fa-solid fa-table-cells-large"></i>
-            <span>Phân Tích Đa Chiều</span>
-            <span class="badge-tag badge-pro" style="background:#0284c7; color:#fff;">PIVOT</span>
-          </a>
-          <a href="/frontend/customers/customer-rfm.html" class="nav-link ">
-            <i class="fa-solid fa-users-viewfinder"></i>
-            <span>Phân Khúc Khách Hàng</span>
-          </a>
-          <a href="/frontend/financial/pnl-report.html" class="nav-link ">
-            <i class="fa-solid fa-file-invoice-dollar"></i>
-            <span>Báo Cáo P&L (Tài Chính)</span>
-          </a>
-        </div>
-
-        <!-- NHÓM 2: VẬN HÀNH & BÁN HÀNG -->
-        <div class="nav-group" id="nav-group-operations">
-          <div class="nav-section-title" id="title-operations">
-            <i class="fa-solid fa-cart-shopping"></i> Vận Hành & Bán Hàng
-          </div>
-          <a href="/frontend/orders/orders.html" class="nav-link ">
-            <i class="fa-solid fa-cart-flatbed"></i>
-            <span>Quản Lý Đơn Hàng</span>
-          </a>
-          <a href="/frontend/products/products.html" class="nav-link active">
-            <i class="fa-solid fa-boxes-stacked"></i>
-            <span>Kho Hàng & Sản Phẩm</span>
-          </a>
-        </div>
-
-        <!-- NHÓM 3: TRÍ TUỆ NHÂN TẠO (AI) -->
-        <div class="nav-group" id="nav-group-ai">
-          <div class="nav-section-title" id="title-ai">
-            <i class="fa-solid fa-wand-magic-sparkles"></i> Trí Tuệ Nhân Tạo (AI)
-          </div>
-          <a href="/frontend/ai/index.html" class="nav-link " data-exec-ai="true">
-            <i class="fa-solid fa-bullseye"></i>
-            <span>Lập Kế Hoạch Doanh Thu</span>
-            <span class="badge-tag badge-dss">DSS</span>
-          </a>
-          <a href="/frontend/ai/index.html" class="nav-link " data-exec-ai="true">
-            <i class="fa-solid fa-lightbulb"></i>
-            <span>Chiến Lược Giá & Combo</span>
-            <span class="badge-tag badge-pro">PRO</span>
-          </a>
-                    <a href="/frontend/ai/index.html" class="nav-link ">
-            <i class="fa-solid fa-clapperboard"></i>
-            <span>AI Marketing Studio</span>
-            <span class="badge-tag badge-pro" style="background:#818cf8; color:#fff;">STUDIO</span>
-          </a>
-<a href="/frontend/ai/index.html" class="nav-link ">
-            <i class="fa-solid fa-comments"></i>
-            <span>Trợ Lý AI Doanh Nghiệp</span>
-            <span class="badge-tag badge-chat">COPILOT</span>
-          </a>
-        </div>
-
-        <!-- NHÓM 4: CẤU HÌNH HỆ THỐNG (CHỈ ADMIN) -->
-        <div class="nav-group" id="nav-group-admin" style="display:none;">
-          <div class="nav-section-title">
-            <i class="fa-solid fa-gear"></i> Cấu Hình Hệ Thống
-          </div>
-          <a href="/frontend/users/users.html" class="nav-link ">
-            <i class="fa-solid fa-users-gear"></i>
-            <span>Quản Trị Người Dùng</span>
-            <span class="badge-tag badge-admin">ADMIN</span>
-          </a>
-        </div>
-      </nav>
-
-      <div class="sidebar-footer">
-        <div class="user-snippet">
-          <div class="avatar-circle" id="sidebar-user-avatar">U</div>
-          <div class="user-meta">
-            <span class="name" id="sidebar-user-name">Đang tải...</span>
-            <span class="role" id="sidebar-user-role">...</span>
-          </div>
-        </div>
-        <button class="btn-logout" onclick="logout()" title="Đăng xuất">
-          <i class="fa-solid fa-arrow-right-from-bracket"></i>
-        </button>
-      </div>
-    </aside>
+    <aside class="sidebar" id="app-sidebar" aria-label="Điều hướng chính"></aside>
 
     <!-- NỘI DUNG CHÍNH -->
     <main class="main-wrapper">
       <header class="top-navbar">
         <div class="page-title">
-          <h1>Quản Lý Sản Phẩm, Giá Vốn & Tồn Kho</h1>
-          <p>Dữ liệu đồng bộ trực tiếp từ SQL Server (Server: TOM • Database: RevenueSystemDB)</p>
+          <h1>Sản phẩm và tồn kho</h1>
         </div>
-        <div class="nav-actions" style="display:flex; gap:10px;">
+        <div class="nav-actions">
           <button id="btn-export-products" class="btn btn-secondary" onclick="exportProductsExcel()" style="padding:8px 16px; font-size:13px; background:#ffffff; color:#0f172a; border:1px solid #cbd5e1;">
             <i class="fa-solid fa-file-excel" style="color:#16a34a; margin-right:6px;"></i> Xuất Excel
           </button>
           <button id="btn-import-product" class="btn btn-secondary" onclick="openImportProductModal()" style="padding:8px 16px; font-size:13px; background:#ffffff; color:#0f172a; border:1px solid #cbd5e1;">
-            <i class="fa-solid fa-file-import" style="color:#2563eb; margin-right:6px;"></i> Import File Sản Phẩm
+            <i class="fa-solid fa-file-import" style="color:#2563eb; margin-right:6px;"></i> Nhập tệp
           </button>
           <button id="btn-add-product" class="btn btn-primary" onclick="openAddModal()" style="padding:8px 16px; font-size:13px;">
-            <i class="fa-solid fa-plus"></i> Thêm Sản Phẩm Mới
+            <i class="fa-solid fa-plus"></i> Thêm sản phẩm
           </button>
         </div>
       </header>
@@ -208,7 +108,7 @@
                 <option value="All">Tất cả danh mục</option>
               </select>
               <button type="button" id="btn-add-category" class="btn btn-secondary" onclick="openAddCategoryModal()" style="padding:9px 12px; font-size:12.5px; white-space:nowrap; background:#ffffff; color:#0f172a; border:1px solid #cbd5e1;" title="Thêm danh mục mới">
-                <i class="fa-solid fa-folder-plus" style="color:#2563eb;"></i> Thêm Danh Mục
+                <i class="fa-solid fa-folder-plus" style="color:#2563eb;"></i> Thêm danh mục
               </button>
             </div>
 
@@ -245,7 +145,7 @@
   <div id="add-product-modal" style="display:none; position:fixed; inset:0; background:rgba(15,23,42,0.5); backdrop-filter:blur(2px); z-index:9999; align-items:center; justify-content:center; padding:20px;">
     <div class="glass-card" style="width:100%; max-width:500px; padding:30px; background:#121826; border:1px solid #e2e8f0; background:#ffffff; box-shadow:0 10px 25px -5px rgba(0,0,0,0.1);">
       <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:20px;">
-        <h3 id="product-modal-title" style="font-size:18px; color:#0f172a;"><i class="fa-solid fa-plus-circle" style="color:var(--accent-primary); margin-right:8px;"></i> Thêm Sản Phẩm Mới</h3>
+        <h3 id="product-modal-title" style="font-size:18px; color:#0f172a;"><i class="fa-solid fa-plus-circle" style="color:var(--accent-primary); margin-right:8px;"></i> Thêm sản phẩm</h3>
         <button type="button" onclick="closeAddModal()" style="background:none; border:none; color:var(--text-muted); font-size:18px; cursor:pointer;"><i class="fa-solid fa-xmark"></i></button>
       </div>
 
@@ -288,7 +188,7 @@
 
         <div style="display:flex; justify-content:flex-end; gap:10px;">
           <button type="button" class="btn btn-secondary" onclick="closeAddModal()">Hủy Bỏ</button>
-          <button type="submit" class="btn btn-primary">Lưu Vào SQL Server</button>
+          <button type="submit" class="btn btn-primary">Lưu sản phẩm</button>
         </div>
       </form>
     </div>
@@ -367,7 +267,7 @@
   <div id="add-category-modal" style="display:none; position:fixed; inset:0; background:rgba(15,23,42,0.5); backdrop-filter:blur(2px); z-index:10000; align-items:center; justify-content:center; padding:20px;">
     <div class="glass-card" style="width:100%; max-width:420px; padding:24px; border:1px solid #e2e8f0; background:#ffffff; box-shadow:0 10px 25px -5px rgba(0,0,0,0.1);">
       <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:16px;">
-        <h3 style="font-size:17px; color:#0f172a;"><i class="fa-solid fa-folder-plus" style="color:var(--accent-primary); margin-right:8px;"></i> Thêm Danh Mục Mới</h3>
+        <h3 style="font-size:17px; color:#0f172a;"><i class="fa-solid fa-folder-plus" style="color:var(--accent-primary); margin-right:8px;"></i> Thêm danh mục Mới</h3>
         <button type="button" onclick="closeAddCategoryModal()" style="background:none; border:none; color:var(--text-muted); font-size:18px; cursor:pointer;"><i class="fa-solid fa-xmark"></i></button>
       </div>
       <form id="add-category-form">
