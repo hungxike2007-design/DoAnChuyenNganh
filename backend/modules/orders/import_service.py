@@ -301,14 +301,20 @@ class ImportService:
         cursor = conn.cursor()
 
         try:
-            # Lấy danh sách toàn bộ sản phẩm hiện có (do SKU có ràng buộc UNIQUE toàn bảng)
-            cursor.execute("SELECT id, sku, name, selling_price, cost_price FROM products")
+            # Lấy danh sách sản phẩm thuộc kho của chính tài khoản đang đăng nhập
+            if user_id:
+                cursor.execute("SELECT id, sku, name, selling_price, cost_price FROM products WHERE user_id = ?", (user_id,))
+            else:
+                cursor.execute("SELECT id, sku, name, selling_price, cost_price FROM products")
             existing_products = cursor.fetchall()
             prod_by_sku = {p["sku"].upper(): p for p in existing_products if p.get("sku")}
             prod_by_name = {p["name"].strip().lower(): p for p in existing_products if p.get("name")}
 
-            # Lấy danh sách khách hàng hiện có
-            cursor.execute("SELECT id, name, phone FROM customers")
+            # Lấy danh sách khách hàng thuộc riêng tài khoản hiện tại (tránh cộng dồn chi tiêu chéo giữa các user)
+            if user_id:
+                cursor.execute("SELECT id, name, phone FROM customers WHERE user_id = ?", (user_id,))
+            else:
+                cursor.execute("SELECT id, name, phone FROM customers")
             existing_customers = cursor.fetchall()
             cust_by_phone = {c["phone"].strip(): c for c in existing_customers if c.get("phone")}
             cust_by_name = {c["name"].strip().lower(): c for c in existing_customers if c.get("name")}
@@ -440,7 +446,10 @@ class ImportService:
                 net_amount = max(0.0, tot_amount - ord_info["discount_amount"])
                 order_date_str = ord_info["order_date"].strftime("%Y-%m-%d %H:%M:%S")
 
-                cursor.execute("SELECT id, net_amount FROM orders WHERE order_code = ?", (ord_info["order_code"],))
+                if user_id:
+                    cursor.execute("SELECT id, net_amount FROM orders WHERE order_code = ? AND user_id = ?", (ord_info["order_code"], user_id))
+                else:
+                    cursor.execute("SELECT id, net_amount FROM orders WHERE order_code = ?", (ord_info["order_code"],))
                 existing_order = cursor.fetchone()
 
                 if existing_order:
@@ -516,8 +525,11 @@ class ImportService:
                         prod_id = p_obj["id"]
                         c_price = float(p_obj.get("cost_price", 0) or c_price)
                     else:
-                        # Kiểm tra lại trực tiếp trong CSDL xem SKU đã tồn tại chưa (phòng ngừa duplicate SKU)
-                        cursor.execute("SELECT id, cost_price, name FROM products WHERE UPPER(sku) = ?", (p_sku,))
+                        # Kiểm tra lại trực tiếp trong kho của chính user hiện tại
+                        if user_id:
+                            cursor.execute("SELECT id, cost_price, name FROM products WHERE UPPER(sku) = ? AND user_id = ?", (p_sku, user_id))
+                        else:
+                            cursor.execute("SELECT id, cost_price, name FROM products WHERE UPPER(sku) = ?", (p_sku,))
                         p_exist = cursor.fetchone()
                         if p_exist:
                             prod_id = p_exist["id"]
@@ -627,8 +639,11 @@ class ImportService:
             categories = {strip_accents_and_normalize(c["name"]): c["id"] for c in cursor.fetchall()}
             default_cat_id = list(categories.values())[0] if categories else 1
 
-            # Lấy toàn bộ SKU hiện có trong bảng products (cột sku có ràng buộc UNIQUE toàn bảng)
-            cursor.execute("SELECT id, sku FROM products")
+            # Lấy danh sách SKU thuộc riêng kho của user hiện tại (mỗi user tự do đặt SKU riêng)
+            if user_id:
+                cursor.execute("SELECT id, sku FROM products WHERE user_id = ?", (user_id,))
+            else:
+                cursor.execute("SELECT id, sku FROM products")
             existing_skus = {p["sku"].upper(): p["id"] for p in cursor.fetchall() if p.get("sku")}
 
             created_count = 0

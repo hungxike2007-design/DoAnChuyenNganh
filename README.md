@@ -1,63 +1,52 @@
-# HỆ THỐNG PHÂN TÍCH DOANH THU & TỐI ƯU CHIẾN LƯỢC BÁN HÀNG TÍCH HỢP GEMINI AI
+# HỆ THỐNG PHÂN TÍCH DOANH THU & TỐI ƯU CHIẾN LƯỢC BÁN HÀNG TÍCH HỢP NOVA AI
 
 > **Đề tài Đồ Án Chuyên Ngành / Tốt Nghiệp Ngành Công Nghệ Thông Tin**  
 > **Backend:** Python (FastAPI Framework) — Kiến trúc Feature-Based Modular Architecture  
-> **Frontend:** JavaScript (ES6+), HTML5, CSS3 Clean Light Theme (Design System Glassmorphism)  
-> **Cơ sở dữ liệu:** Microsoft SQL Server (SSMS) & SQLite (Cơ chế chuyển đổi linh hoạt Dual-Database)  
-> **Trí tuệ nhân tạo:** Google Gemini API (`gemini-3.5-flash`) hỗ trợ Cố vấn điều hành, Lập kế hoạch & Sáng tạo kịch bản bán hàng  
+> **Frontend:** JavaScript (ES6+), HTML5, CSS3 Clean Light Theme (Responsive Desktop & Mobile)  
+> **Cơ sở dữ liệu:** Microsoft SQL Server (SSMS) & SQLite (Hỗ trợ Dual-Database & Multi-Tenant Isolation)  
+> **Trí tuệ nhân tạo:** **Nova AI** (vận hành trên nền tảng Google Gemini API `gemini-3.5-flash`) — Trung tâm trợ lý tích hợp 4 công cụ kinh doanh  
 
 ---
 
 ## 🌟 TỔNG QUAN CÁC PHÂN HỆ NGHIỆP VỤ CỐT LÕI
 
-Hệ thống được thiết kế hướng tới giải quyết trọn vẹn bài toán **Phân tích Doanh thu, Quản trị Hiệu suất Tài chính & Tối ưu Chiến lược Bán lẻ Đa kênh** (Shopee, TikTok Shop, Cửa hàng trực tiếp, Website), bao gồm 8 phân hệ chuyên sâu:
+Hệ thống giải quyết trọn vẹn bài toán **Phân tích Doanh thu, Quản trị Hiệu suất Tài chính, Cách ly Dữ liệu Đa tài khoản (Multi-Tenant) & Tối ưu Chiến lược Bán lẻ Đa kênh** (Shopee, TikTok Shop, Cửa hàng trực tiếp, Website):
 
-### 1. Phân Hệ Xác Thực & Quản Trị Người Dùng Đa Cấp (Auth & RBAC)
-* **Bảo mật chuẩn công nghiệp:** Đăng nhập cấp mã **JWT (JSON Web Token)** thời hạn 24 giờ, mã hóa mật khẩu an toàn bằng thuật toán `bcrypt` có Salt.
-* **Quy trình Khôi phục Mật khẩu:** Tính năng Quên mật khẩu xác thực qua **mã OTP 6 chữ số** có hiệu lực 15 phút, chống brute-force.
-* **Phân quyền truy cập 4 cấp bậc (RBAC):** `admin` (Toàn quyền), `manager` (Giám đốc kinh doanh), `sales` (Nhân viên bán hàng), `user`.
-* **Bộ lọc Drill-Down theo nhân viên:** Admin và Manager có thể chọn xem số liệu doanh thu của từng nhân viên Sales cụ thể hoặc toàn công ty.
+### 1. Xác Thực, Phân Quyền (RBAC) & Cách Ly Đa Tài Khoản (Multi-Tenant)
+* **Bảo mật phiên đăng nhập:** Hỗ trợ xác thực bằng **HttpOnly Cookie / JWT**, mã hóa mật khẩu bằng `bcrypt` có Salt, tự động chuyển hướng đăng nhập khi phiên hết hạn (`401`).
+* **Khôi phục mật khẩu:** Cấp mã OTP 6 chữ số có thời hạn 15 phút.
+* **Phân quyền 4 vai trò:** `admin` (Toàn quyền quản trị, xóa hàng loạt đơn hàng, xem nhật ký kiểm toán), `manager` (Xem báo cáo tổng hợp & lập chiến lược), `sales` / `user` (Quản lý kho hàng, đơn hàng, khách hàng và báo cáo độc lập của tài khoản).
+* **Tự do đặt mã theo từng tài khoản:** Ràng buộc `UNIQUE(user_id, sku)` và `UNIQUE(user_id, order_code)` cho phép mỗi tài khoản tự do sử dụng mã SKU và mã đơn hàng riêng mà không xung đột hay ghi đè dữ liệu của tài khoản khác.
 
 ### 2. Bảng Điều Khiển Doanh Thu Đa Kênh (Executive Dashboard)
 * **Giám sát KPIs thời gian thực:** Doanh thu thuần, Lợi nhuận gộp, Biên lợi nhuận gộp (%), Giá trị đơn trung bình (AOV), Tỷ lệ hủy/hoàn đơn.
-* **Biểu đồ chuỗi thời gian (Chart.js):** Theo dõi xu hướng doanh số theo chu kỳ (7 ngày, 30 ngày, 90 ngày, 180 ngày).
-* **Phân bổ tỷ trọng kênh bán:** Trực quan hóa doanh thu và số lượng đơn hàng qua 4 kênh chính: Shopee, TikTok Shop, Cửa hàng trực tiếp, Website.
-* **Xếp hạng & Cảnh báo:** Top sản phẩm bán chạy nhất kèm tính năng ẩn giá vốn đối với tài khoản Sales; cảnh báo hàng tồn kho thấp chạm ngưỡng an toàn.
+* **Biểu đồ trực quan (Chart.js):** Chuỗi thời gian doanh thu (7 / 30 / 90 / 180 ngày), tỷ trọng 4 kênh bán lẻ, Top sản phẩm bán chạy và cảnh báo tồn kho thấp.
 
-### 3. Phân Khúc Khách Hàng RFM (Recency - Frequency - Monetary)
-* Tự động chấm điểm và phân loại toàn bộ khách hàng thành 6 nhóm hành vi:
-  * **VIP (Khách hàng đặc biệt):** Chi tiêu cao, mua hàng liên tục.
-  * **Loyal (Khách trung thành):** Mua hàng đều đặn với giá trị tốt.
-  * **Potential (Khách tiềm năng):** Mới mua gần đây với tần suất đang tăng.
-  * **At-Risk (Nguy cơ rời bỏ):** Từng mua nhiều nhưng đã lâu không quay lại.
-  * **Lost (Khách đã mất) & New (Khách hàng mới).**
-* Hiển thị bảng chi tiết khách hàng theo phân khúc, giá trị tích lũy và ngày mua gần nhất.
+### 3. Phân Tích Doanh Thu Đa Chiều (Pivot Table & Heatmap Matrix)
+* **Ma trận ghép nối chéo linh hoạt:** Tùy biến 4 chiều dữ liệu (*Kênh bán hàng, Danh mục sản phẩm, Tỉnh/Thành phố, Tháng*) theo 3 chỉ số (*Tổng Doanh Thu, Lợi Nhuận Gộp, Số Lượng Đơn Hàng*).
+* **Bản đồ nhiệt (Dynamic Heatmap) & Biểu đồ cột chồng:** Tự động tô màu gradient theo mật độ doanh số, tự tráo đổi trục trên giao diện và chặn lỗi `400 Bad Request` nếu chọn trùng 2 trục.
+* **Nova AI Đọc Vị Ma Trận:** Tự động phát hiện "con bò sữa" chủ lực, vùng trũng doanh số và đề xuất hành động cụ thể; hỗ trợ xuất ma trận ra file CSV UTF-8.
 
-### 4. Báo Cáo Tài Chính P&L & Hiệu Suất Kinh Doanh (Financial P&L Report)
-* **Báo cáo Lãi - Lỗ (Profit & Loss):** Tính toán chi tiết từ Doanh thu thuần $\rightarrow$ Giá vốn hàng bán (COGS) $\rightarrow$ **Lợi nhuận gộp (Gross Profit)**.
-* **Quản lý Chi phí Vận hành (OPEX):** Quản lý các khoản mục chi phí theo tháng và theo kênh bán (Chi phí thuê mặt bằng/kho bãi, Lương nhân sự, Chi phí Marketing/Ads, Điện nước & Bao bì, Chi phí khác).
-* **Chỉ số Lợi nhuận ròng EBITDA:** Tính toán **EBITDA (Lợi nhuận trước thuế, lãi vay và khấu hao)** và Biên EBITDA (%) thời gian thực.
-* Cho phép lọc báo cáo theo từng tháng cụ thể (`YYYY-MM`) và theo từng kênh kinh doanh.
+### 4. Phân Khúc Khách Hàng RFM (Recency - Frequency - Monetary)
+* Tự động chấm điểm và phân loại khách hàng thành các nhóm hành vi (*New, VIP, Loyal, Potential, At-Risk, Lost*) kèm danh sách tương tác và chỉ số chi tiêu tích lũy riêng theo từng tài khoản.
 
-### 5. Lập Kế Hoạch & Phân Bổ Mục Tiêu Doanh Thu (AI Revenue Goal Planner - DSS)
-* **Mô hình Hỗ trợ Ra Quyết định (DSS):** Người quản lý nhập chỉ tiêu doanh thu mong muốn hoặc chọn mức tăng trưởng nhanh (+10%, +20%, +30%).
-* **Phân rã Quota thông minh:** Gemini AI phân tích dữ liệu lịch sử để tự động chia nhỏ hạn mức doanh thu cho 4 kênh bán lẻ (Shopee, TikTok, Cửa hàng, Web) và ước tính số lượng đơn hàng / giá trị AOV cần đạt.
-* **Lộ trình hành động 4 tuần:** Vạch rõ kế hoạch hành động chiến thuật chi tiết theo từng tuần cho bộ phận Kinh doanh và Marketing.
+### 5. Báo Cáo Tài Chính P&L & Chi Phí Vận Hành (OPEX)
+* Tính toán tự động chuỗi chỉ số: **Doanh thu thuần $\rightarrow$ Giá vốn (COGS) $\rightarrow$ Lợi nhuận gộp $\rightarrow$ Chi phí vận hành (OPEX) $\rightarrow$ EBITDA**.
+* Cho phép mọi vai trò (`admin`, `manager`, `sales`, `user`) cập nhật 5 nhóm chi phí vận hành theo kỳ tháng (`YYYY-MM`) và theo dõi lịch sử biến động.
 
-### 6. Chiến Lược Giá Động & Gợi Ý Combo Xả Kho (Dynamic Pricing & Combo Engine)
-* **Phát hiện hàng tồn đọng:** Tự động nhận diện các mặt hàng có tốc độ bán chậm, ứ đọng vốn lâu ngày.
-* **Đề xuất Giá Động & Combo:** Gemini AI phân tích giá vốn (COGS) và đề xuất phương án giảm giá hoặc đóng gói Combo chéo (Cross-selling) để kích cầu xả hàng mà vẫn đảm bảo lợi nhuận dương.
+### 6. Quản Lý Đơn Hàng, Kho Hàng & Nhập Liệu Excel/CSV
+* **Import thông minh chuẩn UTF-8 BOM:** Tải file mẫu CSV tiếng Việt không lỗi font trên Excel, tự động nhận diện cột, gộp nhiều dòng cùng `order_code` thành 1 đơn hàng nhiều món, tự tạo mới sản phẩm & khách hàng vào đúng kho của tài khoản đang đăng nhập.
+* **Quản lý vận hành:** Tạo đơn hàng thủ công tự trừ tồn kho, cập nhật trạng thái đơn tự động hoàn kho khi hủy/hoàn, hỗ trợ **Xóa hàng loạt đơn hàng** (`bulk-delete`), ẩn giá vốn (`cost_price`) đối với vai trò `sales`/`user`.
 
-### 7. Xưởng Sáng Tạo Kịch Bản Marketing & TikTok Ads (AI Marketing Studio)
-* **Bố cục 3 cột chuyên nghiệp:** Tự động trích xuất thông tin sản phẩm từ CSDL để tạo nội dung quảng cáo đa nền tảng.
-* **Kịch bản Video TikTok 30s:** 4 phân cảnh hoàn chỉnh (Hook 3s giữ chân, Nỗi đau khách hàng, Giải pháp đột phá, Kêu gọi hành động CTA chốt đơn).
-* **Bài viết Facebook Ads AIDA:** Chuẩn cấu trúc Thu hút (Attention) - Thích thú (Interest) - Khao khát (Desire) - Hành động (Action).
-* **Bộ từ khóa SEO & Hashtag:** Tối ưu hóa lượt tìm kiếm tự nhiên trên mạng xã hội.
-* **Lịch sử kịch bản ghim góc phải:** Lưu trữ và quản lý các kịch bản đã tạo, hỗ trợ tải lại và xóa kịch bản bằng modal tùy chỉnh an toàn.
+### 7. Trung Tâm Trợ Lý Kinh Doanh Hợp Nhất — NOVA AI Workspace
+Gộp toàn bộ 4 công cụ AI vào một không gian làm việc thống nhất tại `/frontend/ai/index.html` (tự động ẩn tab Chiến lược đối với tài khoản không phải `admin`/`manager`):
+1. **Trợ lý nghiệp vụ (Copilot):** Hỏi đáp thời gian thực trực tiếp trên dữ liệu SQL của doanh nghiệp.
+2. **Kế hoạch doanh thu (DSS Planner):** Phân rã mục tiêu doanh thu thành hạn mức 4 kênh và lộ trình hành động 4 tuần.
+3. **Chiến lược bán hàng (Pricing & Combo):** Phân tích hàng tồn chậm, đề xuất giá động & combo xả kho, hỗ trợ hiển thị bảng Markdown trong lịch sử.
+4. **Nội dung Marketing (Marketing Studio):** Bố cục 3 cột chọn sản phẩm từ kho hoặc tự nhập, xuất kịch bản TikTok 30s, Facebook Ads AIDA và bộ từ khóa SEO.
 
-### 8. Trợ Lý AI Doanh Nghiệp Thời Gian Thực (AI Business Copilot)
-* Chatbot thông minh hỗ trợ lãnh đạo hỏi đáp trực tiếp về số liệu kinh doanh: *"Doanh thu hôm nay thế nào?"*, *"Mặt hàng nào đang bán chạy nhất?"*, *"Kênh nào có biên lợi nhuận cao nhất?"*.
-* Tự động truy xuất bối cảnh số liệu từ CSDL SQL để trả lời chính xác, lưu trữ lịch sử hội thoại riêng biệt theo từng tài khoản người dùng.
+### 8. Nhật Ký Kiểm Toán Hệ Thống (Audit Logs)
+* Tự động ghi vết mọi thao tác quan trọng (cập nhật trạng thái/xóa đơn hàng, sửa chi phí OPEX, import Excel/CSV, sửa giá) kèm User ID, Role, Email, giá trị cũ/mới, IP và thời gian thực cho Admin tra cứu.
 
 ---
 
@@ -65,169 +54,134 @@ Hệ thống được thiết kế hướng tới giải quyết trọn vẹn b�
 
 ```text
 HeThongDACN/
+├── .env.example                    # File mẫu cấu hình biến môi trường an toàn
+├── .env                            # [BẢO MẬT] Cấu hình CSDL & API Key (bị chặn bởi .gitignore)
+├── main.py                         # Entry point khởi chạy FastAPI (tự giải phóng cổng 8000)
+├── database_mssql.sql              # Schema khởi tạo cơ sở dữ liệu Microsoft SQL Server
+├── requirements.txt                # Thư viện Python cần thiết
+├── DEVOPS.md                       # Hướng dẫn pytest, Docker Compose và migration
+├── Dockerfile & docker-compose.yml # Cấu hình đóng gói container
 │
-├── .env.example                    # File mẫu cấu hình biến môi trường an toàn đưa lên GitHub
-├── .env                            # [BẢO MẬT] File chứa cấu hình CSDL & API Key (chặn bởi .gitignore)
-├── requirements.txt                # Danh sách thư viện Python cần thiết
-├── README.md                       # Tài liệu hướng dẫn hệ thống
-├── main.py                         # File khởi chạy chính FastAPI (Entry Point)
-├── database_mssql.sql              # Script tạo bảng & Schema trên Microsoft SQL Server
+├── backend/                        # MÃ NGUỒN BACKEND MODULAR (FASTAPI)
+│   ├── main.py                     # Đăng ký routers, CORS, Static mount /frontend
+│   ├── config/
+│   │   ├── db.py                   # Adapter kết nối Microsoft SQL Server & SQLite
+│   │   └── ai_config.py            # Cấu hình Gemini Client & Mock Fallback an toàn
+│   └── modules/
+│       ├── ai/                     # ai_router, gemini_service, planner_router, planner_service
+│       ├── audit/                  # audit_router, audit_service (Nhật ký kiểm toán)
+│       ├── auth/                   # auth_router, auth_service (Cookie/JWT, Bcrypt, OTP, RBAC)
+│       ├── dashboard/              # revenue_router, analytics_service, pivot_router, pivot_service
+│       ├── financial/              # financial_router, financial_service (P&L, OPEX, EBITDA)
+│       ├── orders/                 # import_router, import_service (Import CSV/Excel Multi-Tenant)
+│       └── products/               # product_router (Kho hàng, danh mục, ẩn giá vốn)
 │
-├── backend/                        # TOÀN BỘ MÃ NGUỒN BACKEND MODULAR (FASTAPI)
-│   ├── main.py                     # Cấu hình CORS, Static Mount, Lifespan kết nối
-│   ├── config/                     # Cấu hình CSDL và AI
-│   │   ├── db.py                   # Adapter kết nối SQL Server (SSMS) & SQLite
-│   │   └── ai_config.py            # Quản lý Gemini API Key an toàn & Mock Fallback
-│   │
-│   └── modules/                    # Phân chia theo từng phân hệ nghiệp vụ
-│       ├── auth/                   # Xác thực JWT, Bcrypt, OTP, RBAC
-│       │   ├── auth_router.py
-│       │   └── auth_service.py
-│       ├── dashboard/              # Tổng hợp KPI, Chuỗi thời gian, Kênh bán, RFM
-│       │   ├── revenue_router.py
-│       │   └── analytics_service.py
-│       ├── financial/              # Báo cáo P&L, Chi phí OPEX, EBITDA
-│       │   ├── financial_router.py
-│       │   └── financial_service.py
-│       ├── ai/                     # Gemini AI Service, Planner, Copilot, Studio
-│       │   ├── ai_router.py
-│       │   ├── planner_router.py
-│       │   └── gemini_service.py
-│       ├── orders/                 # Quản lý đơn hàng & Import Excel/CSV
-│       │   └── import_router.py
-│       └── products/               # Quản lý danh mục & kho hàng
-│           └── product_router.py
+├── frontend/                       # GIAO DIỆN NGƯỜI DÙNG (HTML/CSS/JS)
+│   ├── index.html                  # Chuyển hướng trang chủ
+│   ├── assets/                     # css/main.css (Clean Light + Responsive), js/api.js
+│   ├── auth/                       # login.html, register.html, forgot-password.html, auth.js
+│   ├── dashboard/                  # dashboard.html/js/css, pivot-table.html/js
+│   ├── customers/                  # customer-rfm.html, rfm.js
+│   ├── financial/                  # pnl-report.html, pnl-report.js
+│   ├── orders/                     # orders.html, orders.js, import_helper.js
+│   ├── products/                   # products.html, products.js
+│   ├── users/                      # users.html, users.js
+│   └── ai/                         # index.html (Nova AI Hub), revenue-ai.css/js,
+│                                   # ai-copilot, revenue-planner, ai-strategy, marketing-studio
 │
-├── frontend/                       # MÃ NGUỒN GIAO DIỆN PHÁT TRIỂN (HTML/CSS/JS)
-│   ├── index.html                  # Trang chuyển hướng trang chủ
-│   ├── auth/                       # login.html, register.html, forgot-password.html
-│   ├── dashboard/                  # dashboard.html (Executive Dashboard)
-│   ├── customers/                  # customer-rfm.html (Phân khúc RFM)
-│   ├── financial/                  # pnl-report.html (Báo cáo P&L & OPEX)
-│   ├── ai/                         # revenue-planner.html, ai-strategy.html, marketing-studio.html, ai-copilot.html
-│   ├── orders/                     # orders.html (Đơn hàng)
-│   ├── products/                   # products.html (Sản phẩm & Kho)
-│   ├── users/                      # users.html (Quản trị phân quyền)
-│   └── assets/                     # css/ (design system clean light) & js/ (api.js, auth.js...)
+├── migrations/                     # Script cập nhật CSDL an toàn (non-destructive)
+│   ├── 001_audit_logs.sql
+│   ├── 002_remove_order_profit_tables.sql
+│   └── 003_multi_tenant_unique.sql # Đổi UNIQUE(sku), UNIQUE(order_code) sang phạm vi theo user_id
 │
-├── static/                         # BẢN GIAO DIỆN ĐỒNG BỘ PRODUCTION (FASTAPI STATIC MOUNT)
-│   ├── dashboard.html, pnl-report.html, customer-rfm.html, marketing-studio.html...
-│   ├── css/                        # main.css, dashboard.css, ai.css, auth.css...
-│   └── js/                         # api.js, dashboard.js, copilot.js, marketing-studio.js...
-│
-└── data/                           # DỮ LIỆU CSDL & SEEDER
-    ├── seed.py                     # Script nạp dữ liệu mẫu 150+ đơn hàng, 16 sản phẩm, 3 tài khoản
-    └── revenue_system.sqlite       # Cơ sở dữ liệu SQLite dự phòng
+├── data/                           # Seeder & file mẫu CSV/Excel kiểm thử
+├── docs/                           # Báo cáo tiến độ & tài liệu đánh giá
+└── tests/                          # Bộ kiểm thử tự động pytest (68 test cases)
 ```
 
 ---
 
-## 🛠️ HƯỚNG DẪN CÀI ĐẶT & KHỞI CHẠY HỆ THỐNG
+## 🛠️ HƯỚNG DẪN CÀI ĐẶT & KHỞI CHẠY
 
-### Bước 1: Cài đặt môi trường Python
-Mở Terminal hoặc Command Prompt tại thư mục dự án:
+### Bước 1: Cài đặt thư viện
 ```bash
 pip install -r requirements.txt
 ```
 
-### Bước 2: Cấu hình biến môi trường (`.env`)
-Tạo file `.env` tại thư mục gốc (hoặc copy từ `.env.example`):
+### Bước 2: Cấu hình `.env`
+Sao chép `.env.example` thành `.env` và điền thông số:
 ```env
-# Cấu hình CSDL: 'mssql' hoặc 'sqlite'
 DB_TYPE=mssql
 DB_SERVER=localhost
 DB_DATABASE=RevenueSystemDB
 DB_TRUSTED_CONNECTION=yes
 
-# Cấu hình Google Gemini AI
-GEMINI_API_KEY=AIzaSyYourGeminiApiKeyHere
+GEMINI_API_KEY=your_api_key_here
 GEMINI_MODEL=gemini-3.5-flash
-
-# Cấu hình JWT Token Secret
 JWT_SECRET=your_super_secret_jwt_key_2026
 ```
-*(Nếu chưa có Gemini API Key, hệ thống tự động kích hoạt Mock AI thông minh để kiểm thử và thuyết trình mượt mà không bị gián đoạn).*
+*(Nếu chưa cấu hình API Key, hệ thống tự động dùng chế độ Mock AI thông minh để demo không gián đoạn).*
 
----
+### Bước 3: Thiết lập Cơ sở dữ liệu
+* **Cách A — Microsoft SQL Server (SSMS):** Chạy [database_mssql.sql](database_mssql.sql) rồi chạy các file trong thư mục `migrations/` (`001` $\rightarrow$ `003`) để bật đầy đủ Audit Logs và Multi-Tenant UNIQUE theo từng user.
+* **Cách B — SQLite (chạy nhanh):** Đặt `DB_TYPE=sqlite` trong `.env` và chạy `python data/seed.py`.
 
-### Bước 3: Thiết lập Cơ sở dữ liệu (Chọn 1 trong 2 cách)
-
-#### 👉 CÁCH A: Dùng Microsoft SQL Server (SSMS) — Khuyên dùng cho Đồ án
-1. Mở **SQL Server Management Studio (SSMS)**.
-2. Mở file [`database_mssql.sql`](file:///c:/Users/Public/HeThongDACN/database_mssql.sql) trong dự án.
-3. Nhấn **Execute (F5)** để tự động tạo Database `RevenueSystemDB` và toàn bộ 12 bảng dữ liệu.
-
-#### 👉 CÁCH B: Dùng SQLite (Dành cho người clone code về chạy ngay không cài SQL Server)
-1. Trong file `.env`, đặt `DB_TYPE=sqlite`.
-2. Chạy lệnh nạp dữ liệu mẫu:
-```bash
-python data/seed.py
-```
-*(CSDL SQLite sẽ được tự động khởi tạo với đầy đủ tài khoản, danh mục, sản phẩm và hơn 150 đơn hàng).*
-
----
-
-### Bước 4: Khởi chạy Server Backend
-Chạy lệnh duy nhất tại thư mục gốc:
+### Bước 4: Khởi chạy hệ thống
 ```bash
 python main.py
 ```
-Hoặc:
-```bash
-uvicorn backend.main:app --reload --host 127.0.0.1 --port 8000
-```
-Truy cập hệ thống tại:  
-👉 **http://127.0.0.1:8000**
+Truy cập ứng dụng tại: **http://127.0.0.1:8000**
 
 ---
 
-## 🔑 TÀI KHOẢN MẪU ĐỂ CHẤM ĐỒ ÁN / DEMO
+## 🔑 TÀI KHOẢN MẪU DEMO (Mật khẩu mặc định: `123456`)
 
-Hệ thống đã thiết lập sẵn 3 tài khoản đại diện cho các vai trò trong doanh nghiệp, mật khẩu mặc định đều là `123456`:
-
-| Vai Trò | Email Đăng Nhập | Mật Khẩu | Quyền Hạn |
+| Vai Trò | Email Đăng Nhập | Mật Khẩu | Quyền Hạn Chính |
 | :--- | :--- | :--- | :--- |
-| **Admin** | `admin@dacn.vn` | `123456` | Toàn quyền quản trị hệ thống, quản lý người dùng, drill-down số liệu |
-| **Manager** | `manager@dacn.vn` | `123456` | Xem báo cáo tài chính P&L, xem toàn bộ doanh thu, lập kế hoạch AI |
-| **Sales** | `sales@dacn.vn` | `123456` | Quản lý đơn hàng, xem doanh số cá nhân (được ẩn giá vốn COGS) |
-
-*(Tại giao diện Đăng nhập có sẵn các nút bấm chọn nhanh tài khoản để demo tức thì).*
+| **Admin** | `admin@dacn.vn` | `123456` | Toàn quyền quản trị, quản lý người dùng, xóa hàng loạt đơn, xem Audit Logs |
+| **Manager** | `manager@dacn.vn` | `123456` | Xem báo cáo doanh thu, P&L, Pivot Table, dùng đầy đủ 4 công cụ Nova AI |
+| **Sales** | `sales@dacn.vn` | `123456` | Quản lý đơn hàng & kho cá nhân (ẩn giá vốn COGS) |
+| **User** | `user@dacn.vn` | `123456` | Quản lý dữ liệu bán hàng, cập nhật OPEX, xem P&L, Pivot & Nova AI (trừ tab Chiến lược) |
 
 ---
 
-## 📡 DANH MỤC API ENDPOINTS CHÍNH (RESTful API)
+## 📡 DANH MỤC API ENDPOINTS CHÍNH
 
-| Nhóm API | Method | Endpoint | Mô Tả Chức Năng |
+| Nhóm API | Method | Endpoint | Mô Tả |
 | :--- | :---: | :--- | :--- |
-| **Xác thực** | `POST` | `/api/auth/login` | Đăng nhập cấp JWT Token |
+| **Hệ thống** | `GET` | `/api/health` | Kiểm tra trạng thái server và kết nối CSDL |
+| **Xác thực** | `POST` | `/api/auth/login` | Đăng nhập (thiết lập phiên Cookie/JWT) |
 | | `POST` | `/api/auth/register` | Đăng ký tài khoản mới |
-| | `POST` | `/api/auth/forgot-password` | Gửi mã xác nhận OTP 6 số qua email |
-| | `POST` | `/api/auth/reset-password` | Đổi mật khẩu mới bằng OTP |
-| **Doanh thu** | `GET` | `/api/revenue/kpis` | Lấy các chỉ số tài chính tổng hợp (Doanh thu, Lợi nhuận, AOV) |
+| | `GET` | `/api/auth/me` | Lấy thông tin tài khoản hiện tại |
+| | `POST` | `/api/auth/forgot-password` | Tạo và gửi mã OTP khôi phục mật khẩu |
+| **Dashboard & Đơn hàng** | `GET` | `/api/revenue/kpis` | Chỉ số KPI tổng hợp theo khung thời gian |
 | | `GET` | `/api/revenue/timeline` | Chuỗi thời gian doanh thu theo ngày |
-| | `GET` | `/api/revenue/channels` | Tỷ trọng doanh thu theo 4 kênh bán lẻ |
-| | `GET` | `/api/revenue/top-products` | Danh sách sản phẩm bán chạy nhất |
-| | `GET` | `/api/revenue/rfm` | Phân khúc khách hàng theo mô hình RFM |
-| **Tài chính P&L** | `GET` | `/api/financial/pnl-summary` | Báo cáo P&L (Doanh thu, COGS, Lợi nhuận gộp, OPEX, EBITDA) |
-| | `GET` | `/api/financial/expenses` | Danh sách chi phí vận hành theo tháng & kênh |
-| | `POST` | `/api/financial/expenses` | Thêm / Cập nhật chi phí vận hành OPEX |
-| **Kế hoạch AI** | `POST` | `/api/ai/planner/generate` | Gemini AI phân rã chỉ tiêu doanh thu & lộ trình 4 tuần |
-| | `GET` | `/api/ai/planner/history` | Lấy lịch sử các kế hoạch doanh thu đã lưu |
-| **Chiến lược & Copilot** | `POST` | `/api/ai/executive-summary` | Sinh tóm tắt điều hành & cảnh báo bất thường |
-| | `POST` | `/api/ai/pricing-strategy` | Đề xuất giá động và gợi ý combo xả kho |
-| | `POST` | `/api/ai/copilot/chat` | Trò chuyện trực tiếp với trợ lý AI kinh doanh |
-| | `POST` | `/api/ai/marketing/generate` | Sinh kịch bản video TikTok 30s & bài viết Facebook Ads |
-| **Đơn hàng & Kho** | `GET` | `/api/products` | Danh sách sản phẩm, tồn kho và danh mục |
-| | `POST` | `/api/orders/import` | Import dữ liệu đơn hàng từ file Excel/CSV |
+| | `GET` | `/api/revenue/channels` | Tỷ trọng doanh thu 4 kênh bán lẻ |
+| | `GET` | `/api/revenue/top-products` | Xếp hạng sản phẩm bán chạy nhất |
+| | `GET` | `/api/revenue/rfm` | Phân khúc khách hàng RFM |
+| | `POST` | `/api/revenue/orders` | Tạo đơn hàng mới (tự trừ tồn kho) |
+| | `POST` | `/api/revenue/orders/bulk-delete` | Xóa hàng loạt đơn hàng và tự động hoàn kho |
+| **Pivot Đa Chiều** | `GET` | `/api/analytics/pivot/metadata` | Danh sách 4 chiều & 3 chỉ số tính toán |
+| | `POST` | `/api/analytics/pivot/matrix` | Tính ma trận Pivot & Heatmap (chặn trùng trục `400`) |
+| | `POST` | `/api/analytics/pivot/ai-insights` | Nova AI phân tích và đọc vị ma trận |
+| **Tài chính P&L** | `GET` | `/api/financial/pnl-report` | Báo cáo P&L chi tiết (Doanh thu, COGS, OPEX, EBITDA) |
+| | `GET/POST` | `/api/financial/expenses` | Xem lịch sử & cập nhật chi phí vận hành OPEX |
+| **Kho hàng & Import** | `GET/POST` | `/api/products/` | Danh sách sản phẩm trong kho cá nhân / Thêm sản phẩm |
+| | `POST` | `/api/import/orders` | Import đơn hàng từ CSV/Excel (cách ly theo `user_id`) |
+| | `POST` | `/api/import/products` | Import sản phẩm từ CSV/Excel (cách ly theo `user_id`) |
+| | `GET` | `/api/import/template/orders` | Tải file mẫu CSV đơn hàng chuẩn UTF-8 BOM |
+| | `GET` | `/api/import/template/products` | Tải file mẫu CSV sản phẩm chuẩn UTF-8 BOM |
+| **Nova AI** | `GET/POST` | `/api/planner/baseline`, `/api/planner/generate` | Trích xuất baseline & lập kế hoạch doanh thu 4 tuần |
+| | `POST` | `/api/ai/copilot` | Trò chuyện thời gian thực với Trợ lý nghiệp vụ |
+| | `POST` | `/api/ai/marketing-script` | Sinh kịch bản TikTok 30s, Facebook Ads & SEO |
+| **Kiểm toán** | `GET` | `/api/audit/logs` | Tra cứu nhật ký kiểm toán hệ thống (Admin) |
 
 ---
 
-## 🔒 BẢO MẬT & QUY TẮC PUSH GITHUB
+## 🧪 KIỂM THỬ & TRIỂN KHAI
 
-- File `.gitignore` đã chặn toàn bộ file môi trường `.env`, file cơ sở dữ liệu `*.sqlite`, cache `__pycache__` và các file tạm.
-- Không bao giờ commit API Key thật lên repository.
-- File cấu hình [`backend/config/ai_config.py`](file:///c:/Users/Public/HeThongDACN/backend/config/ai_config.py) và [`backend/config/db.py`](file:///c:/Users/Public/HeThongDACN/backend/config/db.py) được thiết kế theo nguyên tắc an toàn, tự động nạp từ biến môi trường hoặc chuyển sang chế độ dự phòng an toàn khi thiếu cấu hình.
-
-## Tests and deployment
-
-See [DEVOPS.md](DEVOPS.md) for pytest, Docker Compose, and the non-destructive SQL Server audit migration.
+Chạy toàn bộ bộ kiểm thử tự động (68 test cases bao phủ Auth, API, Financial, RFM, Audit và E2E):
+```bash
+python -m pytest -q
+```
+Xem thêm hướng dẫn Docker Compose và quy trình DevOps tại [DEVOPS.md](DEVOPS.md).

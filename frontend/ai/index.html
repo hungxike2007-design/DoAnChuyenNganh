@@ -3,306 +3,72 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Nova AI | Trung Tâm Trợ Lý Kinh Doanh</title>
+  <title>NOVA AI | Trung Tâm Trợ Lý Kinh Doanh</title>
   <link rel="stylesheet" href="/frontend/assets/css/main.css">
+  <link rel="stylesheet" href="/frontend/ai/revenue-ai.css">
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
-  <style>
-    .ai-hub-banner {
-      background: #ffffff;
-      border: 1px solid var(--border-card);
-      border-radius: var(--radius-md);
-      padding: 16px 20px;
-      display: flex;
-      align-items: center;
-      gap: 16px;
-      margin-bottom: 14px;
-      box-shadow: var(--shadow-sm);
-    }
-    .ai-hub-icon {
-      width: 42px;
-      height: 42px;
-      border-radius: 10px;
-      background: var(--accent-primary-light);
-      color: var(--accent-primary);
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      font-size: 18px;
-      flex-shrink: 0;
-    }
-    .ai-hub-kicker {
-      font-size: 11px;
-      font-weight: 700;
-      letter-spacing: 0.05em;
-      color: var(--accent-primary);
-      text-transform: uppercase;
-      margin-bottom: 2px;
-    }
-    .ai-hub-title {
-      font-size: 15px;
-      font-weight: 700;
-      color: var(--text-primary);
-      margin-bottom: 2px;
-    }
-    .ai-hub-desc {
-      font-size: 13px;
-      color: var(--text-muted);
-    }
-    .ai-tabs {
-      display: grid;
-      grid-template-columns: repeat(4, minmax(0, 1fr));
-      gap: 10px;
-      margin-bottom: 14px;
-    }
-    .ai-tab-btn {
-      background: #ffffff;
-      border: 1px solid var(--border-card);
-      border-radius: var(--radius-md);
-      padding: 12px 14px;
-      display: flex;
-      align-items: center;
-      gap: 10px;
-      cursor: pointer;
-      text-align: left;
-      transition: var(--transition);
-      color: var(--text-secondary);
-    }
-    .ai-tab-btn:hover {
-      border-color: #93c5fd;
-      background: #f8fafc;
-    }
-    .ai-tab-btn.active {
-      border-color: var(--accent-primary);
-      background: var(--accent-primary-light);
-      color: var(--accent-primary);
-      box-shadow: 0 0 0 1px rgba(37, 99, 235, 0.15);
-    }
-    .ai-tab-btn i {
-      font-size: 16px;
-      width: 20px;
-      text-align: center;
-      flex-shrink: 0;
-    }
-    .ai-tab-text strong {
-      display: block;
-      font-size: 13.5px;
-      font-weight: 700;
-      color: var(--text-primary);
-    }
-    .ai-tab-btn.active .ai-tab-text strong {
-      color: var(--accent-primary);
-    }
-    .ai-tab-text span {
-      display: block;
-      font-size: 11.5px;
-      color: var(--text-muted);
-      margin-top: 1px;
-    }
-    .ai-frame-wrap {
-      background: transparent;
-      border-radius: var(--radius-md);
-      overflow: hidden;
-    }
-    #ai-workspace-frame {
-      width: 100%;
-      height: calc(100vh - 255px);
-      min-height: 620px;
-      border: none;
-      display: block;
-      background: transparent;
-    }
-    @media (max-width: 1024px) {
-      .ai-tabs {
-        grid-template-columns: repeat(2, minmax(0, 1fr));
-      }
-    }
-    @media (max-width: 640px) {
-      .ai-tabs {
-        grid-template-columns: 1fr;
-      }
-    }
-  </style>
+  <script>
+    const storedUser = localStorage.getItem('dacn_user');
+    if (!storedUser) window.location.replace('/frontend/auth/login.html');
+  </script>
 </head>
 <body>
   <div class="app-layout">
     <aside class="sidebar">
       <div class="sidebar-header">
-        <div class="logo-badge">
-          <i class="fa-solid fa-chart-simple"></i>
-        </div>
-        <div class="logo-text">
-          <h2>REVENUE SYSTEM</h2>
-          <span>Business Portal</span>
-        </div>
+        <div class="logo-badge"><i class="fa-solid fa-chart-simple"></i></div>
+        <div class="logo-text"><h2>REVENUE SYSTEM</h2><span>Business Portal</span></div>
       </div>
-
       <nav class="sidebar-nav">
         <div class="nav-group" id="nav-group-analytics">
-          <div class="nav-section-title">
-            <i class="fa-solid fa-chart-pie"></i> Báo Cáo & Thống Kê
-          </div>
-          <a href="/frontend/dashboard/dashboard.html" class="nav-link">
-            <i class="fa-solid fa-chart-line"></i>
-            <span>Tổng Quan Doanh Thu</span>
-          </a>
-          <a href="/frontend/dashboard/pivot-table.html" class="nav-link">
-            <i class="fa-solid fa-table-cells"></i>
-            <span>Phân Tích Đa Chiều</span>
-          </a>
-          <a href="/frontend/customers/customer-rfm.html" class="nav-link">
-            <i class="fa-solid fa-users-viewfinder"></i>
-            <span>Phân Khúc Khách Hàng</span>
-          </a>
-          <a href="/frontend/financial/pnl-report.html" class="nav-link">
-            <i class="fa-solid fa-file-invoice-dollar"></i>
-            <span>Báo Cáo P&L</span>
-          </a>
+          <div class="nav-section-title"><i class="fa-solid fa-chart-pie"></i> Báo Cáo & Thống Kê</div>
+          <a href="/frontend/dashboard/dashboard.html" class="nav-link"><i class="fa-solid fa-chart-line"></i><span>Tổng Quan Doanh Thu</span></a>
+          <a href="/frontend/dashboard/pivot-table.html" class="nav-link"><i class="fa-solid fa-table-cells"></i><span>Phân Tích Đa Chiều</span></a>
+          <a href="/frontend/customers/customer-rfm.html" class="nav-link"><i class="fa-solid fa-users-viewfinder"></i><span>Phân Khúc Khách Hàng</span></a>
+          <a href="/frontend/financial/pnl-report.html" class="nav-link"><i class="fa-solid fa-file-invoice-dollar"></i><span>Báo Cáo P&L</span></a>
         </div>
-
         <div class="nav-group" id="nav-group-operations">
-          <div class="nav-section-title" id="title-operations">
-            <i class="fa-solid fa-cart-shopping"></i> Vận Hành & Bán Hàng
-          </div>
-          <a href="/frontend/orders/orders.html" class="nav-link">
-            <i class="fa-solid fa-cart-flatbed"></i>
-            <span>Quản Lý Đơn Hàng</span>
-          </a>
-          <a href="/frontend/products/products.html" class="nav-link">
-            <i class="fa-solid fa-boxes-stacked"></i>
-            <span>Kho Hàng & Sản Phẩm</span>
-          </a>
+          <div class="nav-section-title" id="title-operations"><i class="fa-solid fa-cart-shopping"></i> Vận Hành & Bán Hàng</div>
+          <a href="/frontend/orders/orders.html" class="nav-link"><i class="fa-solid fa-cart-flatbed"></i><span>Quản Lý Đơn Hàng</span></a>
+          <a href="/frontend/products/products.html" class="nav-link"><i class="fa-solid fa-boxes-stacked"></i><span>Kho Hàng & Sản Phẩm</span></a>
         </div>
-
         <div class="nav-group" id="nav-group-ai">
-          <div class="nav-section-title">
-            <i class="fa-solid fa-wand-magic-sparkles"></i> Trí Tuệ Nhân Tạo
-          </div>
-          <a href="/frontend/ai/index.html" class="nav-link active">
-            <i class="fa-solid fa-brain"></i>
-            <span>NOVA AI</span>
-          </a>
+          <div class="nav-section-title"><i class="fa-solid fa-wand-magic-sparkles"></i> Trí Tuệ Nhân Tạo</div>
+          <a href="/frontend/ai/index.html" class="nav-link active"><i class="fa-solid fa-brain"></i><span>NOVA AI</span></a>
         </div>
-
-        <div class="nav-group" id="nav-group-system">
-          <div class="nav-section-title">
-            <i class="fa-solid fa-sliders"></i> Cấu Hình Hệ Thống
-          </div>
-          <a href="/frontend/users/users.html" class="nav-link" id="nav-users-link">
-            <i class="fa-solid fa-user-shield"></i>
-            <span>Quản Trị Người Dùng</span>
-          </a>
+        <div class="nav-group" id="nav-group-admin" style="display:none">
+          <div class="nav-section-title"><i class="fa-solid fa-gear"></i> Cấu Hình Hệ Thống</div>
+          <a href="/frontend/users/users.html" class="nav-link"><i class="fa-solid fa-users-gear"></i><span>Quản Trị Người Dùng</span></a>
         </div>
       </nav>
-
       <div class="sidebar-footer">
-        <div class="user-snippet">
-          <div class="avatar-circle" id="sidebar-user-avatar">U</div>
-          <div class="user-meta">
-            <span class="name" id="sidebar-user-name">Đang tải...</span>
-            <span class="role" id="sidebar-user-role">USER</span>
-          </div>
-        </div>
-        <button class="btn-logout" onclick="logout()" title="Đăng xuất">
-          <i class="fa-solid fa-right-from-bracket"></i>
-        </button>
+        <div class="user-snippet"><div class="avatar-circle" id="sidebar-user-avatar">U</div><div class="user-meta"><span class="name" id="sidebar-user-name">Đang tải...</span><span class="role" id="sidebar-user-role">...</span></div></div>
+        <button class="btn-logout" onclick="logout()" title="Đăng xuất"><i class="fa-solid fa-arrow-right-from-bracket"></i></button>
       </div>
     </aside>
 
-    <main class="main-wrapper">
-      <div class="topbar">
-        <div class="topbar-title">
-          <h1>NOVA AI</h1>
-          <p>Một trợ lý cho phân tích, lập kế hoạch, chiến lược và marketing</p>
+    <main class="main-wrapper revenue-ai-main">
+      <header class="top-navbar">
+        <div class="page-title"><h1>NOVA AI</h1><p>Một trợ lý cho phân tích, lập kế hoạch, chiến lược và marketing</p></div>
+        <span class="ai-status"><i class="fa-solid fa-layer-group"></i> 4 nhóm công cụ tích hợp</span>
+      </header>
+      <section class="revenue-ai-content">
+        <div class="ai-welcome">
+          <div class="welcome-icon"><i class="fa-solid fa-brain"></i></div>
+          <div><span class="eyebrow">AI WORKSPACE</span><h2>Hỗ trợ mọi nghiệp vụ trong một nơi</h2><p>Chọn công cụ phù hợp. Lịch sử, dữ liệu và quyền truy cập của từng nghiệp vụ vẫn được giữ nguyên.</p></div>
         </div>
-        <div class="topbar-actions">
-          <span class="badge-tag" style="background: #f0fdf4; color: #16a34a; border: 1px solid #bbf7d0; padding: 6px 12px; font-size: 12px;">
-            • 4 nhóm công cụ tích hợp
-          </span>
-        </div>
-      </div>
-
-      <div class="ai-hub-banner">
-        <div class="ai-hub-icon">
-          <i class="fa-solid fa-brain"></i>
-        </div>
-        <div>
-          <div class="ai-hub-kicker">AI WORKSPACE</div>
-          <div class="ai-hub-title">Hỗ trợ mọi nghiệp vụ trong một nơi</div>
-          <div class="ai-hub-desc">Chọn công cụ phù hợp. Lịch sử, dữ liệu và quyền truy cập của từng nghiệp vụ vẫn được giữ nguyên.</div>
-        </div>
-      </div>
-
-      <div class="ai-tabs" role="tablist">
-        <button class="ai-tab-btn" data-tab="copilot" onclick="switchAiTab('copilot')">
-          <i class="fa-solid fa-comments"></i>
-          <div class="ai-tab-text">
-            <strong>Trợ lý nghiệp vụ</strong>
-            <span>Hỏi đáp dữ liệu kinh doanh</span>
-          </div>
-        </button>
-        <button class="ai-tab-btn" data-tab="planner" onclick="switchAiTab('planner')">
-          <i class="fa-solid fa-bullseye"></i>
-          <div class="ai-tab-text">
-            <strong>Kế hoạch doanh thu</strong>
-            <span>Chỉ tiêu và lộ trình 4 tuần</span>
-          </div>
-        </button>
-        <button class="ai-tab-btn" data-tab="strategy" onclick="switchAiTab('strategy')">
-          <i class="fa-solid fa-lightbulb"></i>
-          <div class="ai-tab-text">
-            <strong>Chiến lược bán hàng</strong>
-            <span>Phân tích, giá và combo</span>
-          </div>
-        </button>
-        <button class="ai-tab-btn" data-tab="marketing" onclick="switchAiTab('marketing')">
-          <i class="fa-solid fa-clapperboard"></i>
-          <div class="ai-tab-text">
-            <strong>Nội dung marketing</strong>
-            <span>Video, quảng cáo và SEO</span>
-          </div>
-        </button>
-      </div>
-
-      <div class="ai-frame-wrap">
-        <iframe id="ai-workspace-frame" title="Nova AI Workspace"></iframe>
-      </div>
+        <nav class="ai-tools" aria-label="Các nghiệp vụ AI" role="tablist">
+          <button class="ai-tool active" data-tool="copilot" role="tab" aria-selected="true"><i class="fa-solid fa-comments"></i><span><b>Trợ lý nghiệp vụ</b><small>Hỏi đáp dữ liệu kinh doanh</small></span></button>
+          <button class="ai-tool" data-tool="planner" role="tab" aria-selected="false"><i class="fa-solid fa-bullseye"></i><span><b>Kế hoạch doanh thu</b><small>Chỉ tiêu và lộ trình 4 tuần</small></span></button>
+          <button class="ai-tool" data-tool="strategy" role="tab" aria-selected="false"><i class="fa-solid fa-lightbulb"></i><span><b>Chiến lược bán hàng</b><small>Phân tích, giá và combo</small></span></button>
+          <button class="ai-tool" data-tool="marketing" role="tab" aria-selected="false"><i class="fa-solid fa-clapperboard"></i><span><b>Nội dung marketing</b><small>Video, quảng cáo và SEO</small></span></button>
+        </nav>
+        <div class="tool-frame-wrap"><iframe id="ai-tool-frame" title="Công cụ NOVA AI" src="/frontend/ai/ai-copilot.html" loading="eager"></iframe></div>
+      </section>
     </main>
   </div>
-
+  <div id="toast-container"></div>
   <script src="/frontend/assets/js/api.js"></script>
-  <script>
-    const AI_ROUTES = {
-      copilot: '/frontend/ai/ai-copilot.html',
-      planner: '/frontend/ai/revenue-planner.html',
-      strategy: '/frontend/ai/ai-strategy.html',
-      marketing: '/frontend/ai/marketing-studio.html'
-    };
-
-    function switchAiTab(tabKey) {
-      const key = AI_ROUTES[tabKey] ? tabKey : 'planner';
-      document.querySelectorAll('.ai-tab-btn').forEach(btn => {
-        btn.classList.toggle('active', btn.dataset.tab === key);
-      });
-      const frame = document.getElementById('ai-workspace-frame');
-      if (frame && frame.getAttribute('data-current-tab') !== key) {
-        frame.setAttribute('data-current-tab', key);
-        frame.src = AI_ROUTES[key];
-      }
-      if (window.location.hash !== '#' + key) {
-        history.replaceState(null, '', '#' + key);
-      }
-    }
-
-    document.addEventListener('DOMContentLoaded', () => {
-      if (typeof checkAuth === 'function') checkAuth();
-      const hash = (window.location.hash || '#planner').replace('#', '').toLowerCase();
-      switchAiTab(AI_ROUTES[hash] ? hash : 'planner');
-    });
-
-    window.addEventListener('hashchange', () => {
-      const hash = (window.location.hash || '#planner').replace('#', '').toLowerCase();
-      if (AI_ROUTES[hash]) switchAiTab(hash);
-    });
-  </script>
+  <script src="/frontend/ai/revenue-ai.js"></script>
 </body>
 </html>

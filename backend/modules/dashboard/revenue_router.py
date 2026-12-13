@@ -562,7 +562,7 @@ def bulk_delete_orders(req: BulkDeleteOrdersRequest, request: Request, user: dic
 
         role = (user.get("role") or "user").lower()
         uid = int(user.get("sub", 0))
-        if any(o.get("user_id") != uid for o in orders):
+        if role != "admin" and any(o.get("user_id") != uid for o in orders):
             raise HTTPException(status_code=403, detail="Bạn chỉ có quyền xóa đơn hàng của chính mình.")
 
         for o in orders:
@@ -575,7 +575,7 @@ def bulk_delete_orders(req: BulkDeleteOrdersRequest, request: Request, user: dic
         conn.commit()
         from backend.modules.audit.audit_service import AuditService
         AuditService.record_audit(
-            "BULK_DELETE_ORDERS", "orders", ",".join(str(i) for i in unique_ids), uid,
+            "BULK_DELETE_ORDERS", "orders", (",".join(str(i) for i in unique_ids))[:100], uid,
             str(user.get("email") or ""), role,
             {"order_codes": [o.get("order_code") for o in orders]}, {"deleted_count": len(orders)},
             request.client.host if request and request.client else "",

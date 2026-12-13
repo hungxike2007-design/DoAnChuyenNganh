@@ -29,7 +29,7 @@ async function logout() {
   localStorage.removeItem('dacn_token');
   localStorage.removeItem('dacn_user');
   try { await fetch('/api/auth/logout', { method: 'POST', credentials: 'same-origin' }); } catch (_) {}
-  window.location.href = '/frontend/auth/login.html';
+  (window.top || window).location.href = '/frontend/auth/login.html';
 }
 
 // Wrapper Fetch tự động gán Bearer Token và xử lý lỗi
@@ -50,9 +50,15 @@ async function apiRequest(endpoint, options = {}) {
     const data = await response.json().catch(() => ({}));
 
     if (!response.ok) {
-      if (response.status === 401 || response.status === 403) {
-        // Token hết hạn hoặc không có quyền
-        console.warn('Phiên đăng nhập hết hạn hoặc không hợp lệ.');
+      if (response.status === 401 && !endpoint.startsWith('/api/auth/')) {
+        // Phiên đăng nhập hết hạn -> xóa trạng thái cục bộ và chuyển về trang đăng nhập
+        localStorage.removeItem('dacn_token');
+        localStorage.removeItem('dacn_user');
+        if (!window.location.pathname.startsWith('/frontend/auth/')) {
+          (window.top || window).location.replace('/frontend/auth/login.html');
+        }
+      } else if (response.status === 403) {
+        console.warn('Tài khoản không có quyền truy cập tài nguyên này.');
       }
       throw new Error(data.detail || data.message || `Lỗi HTTP ${response.status}`);
     }
@@ -247,7 +253,7 @@ function requireAuth() {
   const user = getUser();
   if (!user) {
     const isFrontend = window.location.pathname.startsWith('/frontend/');
-    window.location.href = isFrontend ? '/frontend/auth/login.html' : '/frontend/auth/login.html';
+    (window.top || window).location.href = isFrontend ? '/frontend/auth/login.html' : '/frontend/auth/login.html';
     return false;
   }
   return true;
@@ -268,13 +274,13 @@ function checkPageRole(allowedRoles = []) {
     console.warn(`[RBAC] Access denied for role: ${userRole}. Allowed: [${allowedRoles.join(', ')}]`);
     if (userRole === 'sales') {
       showToast('Tài khoản SALES không có quyền xem Báo cáo Tài chính / Thống kê Doanh thu!', 'warning');
-      window.location.replace(ordersPage);
+      (window.top || window).location.replace(ordersPage);
     } else if (userRole === 'user') {
       showToast('Tài khoản USER không có quyền truy cập trang Quản lý / Báo cáo!', 'warning');
-      window.location.replace(ordersPage);
+      (window.top || window).location.replace(ordersPage);
     } else {
       showToast('Trang này yêu cầu quyền Quản Trị Viên (Admin)!', 'warning');
-      window.location.replace(dashboardPage);
+      (window.top || window).location.replace(dashboardPage);
     }
     return false;
   }
