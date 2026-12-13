@@ -299,23 +299,38 @@ def create_order(req: CreateOrderRequest, user: dict = Depends(get_current_user)
             row = cursor.fetchone()
             return _normalize_row(row)
 
+        requested_by_product: dict[int, int] = {}
+        stock_by_product: dict[int, tuple[int, str]] = {}
+
         for item in req.items:
             prod_id = item.productId
-            quantity = item.quantity if item.quantity > 0 else 1
+            if item.quantity is None or int(item.quantity) <= 0:
+                raise HTTPException(status_code=400, detail="Số lượng sản phẩm phải lớn hơn 0!")
+            quantity = int(item.quantity)
 
             if prod_id and prod_id > 0:
-                prod = _fetch_one("SELECT id, selling_price, cost_price, name, user_id FROM products WHERE id = ?", (prod_id,))
+                prod = _fetch_one("SELECT id, selling_price, cost_price, stock_quantity, name, user_id FROM products WHERE id = ?", (prod_id,))
                 if not prod:
                     raise HTTPException(status_code=404, detail=f"Không tìm thấy sản phẩm có ID {prod_id}")
                 if role not in ("admin", "manager") and prod.get("user_id") not in (None, user_id):
                     raise HTTPException(status_code=403, detail="Bạn chỉ có thể chọn sản phẩm thuộc kho hàng của chính mình.")
                 unit_price = float(item.unitPrice if item.unitPrice is not None else prod["selling_price"])
+                if unit_price <= 0:
+                    raise HTTPException(status_code=400, detail=f"Giá bán của sản phẩm '{prod['name']}' phải lớn hơn 0!")
                 cost_price = float(prod.get("cost_price") or unit_price * 0.7)
+                stock_avail = int(prod.get("stock_quantity") or 0)
+                requested_by_product[prod_id] = requested_by_product.get(prod_id, 0) + quantity
+                stock_by_product[prod_id] = (stock_avail, prod.get("name") or f"ID {prod_id}")
+                if requested_by_product[prod_id] > stock_avail:
+                    raise HTTPException(
+                        status_code=400,
+                        detail=f"Sản phẩm '{prod['name']}' chỉ còn {stock_avail} trong kho, không thể bán {requested_by_product[prod_id]}!"
+                    )
             else:
                 prod_name = (item.productName or "Sản phẩm đặt hàng").strip()
+                if item.unitPrice is not None and float(item.unitPrice) <= 0:
+                    raise HTTPException(status_code=400, detail=f"Giá bán của '{prod_name}' phải lớn hơn 0!")
                 unit_price = float(item.unitPrice if item.unitPrice is not None else 100000.0)
-                if unit_price <= 0:
-                    unit_price = 100000.0
 
                 existing_sql = "SELECT id, selling_price, cost_price FROM products WHERE LOWER(name) = LOWER(?) AND user_id = ? LIMIT 1" if DB_TYPE != "mssql" else "SELECT TOP 1 id, selling_price, cost_price FROM products WHERE LOWER(name) = LOWER(?) AND user_id = ?"
                 existing = _fetch_one(existing_sql, (prod_name, user_id))

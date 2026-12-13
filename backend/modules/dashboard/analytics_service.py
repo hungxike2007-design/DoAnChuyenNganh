@@ -42,10 +42,10 @@ class AnalyticsService:
         cursor.execute(order_sql, tuple(params))
         order_stats = cursor.fetchone() or {}
 
-        # 2. Lợi nhuận gộp: SUM((unit_price - cost_price) * quantity)
+        # 2. Tổng giá vốn (COGS) của các đơn hoàn thành -> Lợi nhuận gộp = Doanh thu thuần - Giá vốn
         profit_sql = """
             SELECT 
-                COALESCE(SUM((oi.unit_price - oi.cost_price) * oi.quantity), 0) as gross_profit
+                COALESCE(SUM(oi.cost_price * oi.quantity), 0) as total_cogs
             FROM order_items oi
             JOIN orders o ON oi.order_id = o.id
             WHERE o.status = 'completed' AND o.order_date >= ?
@@ -63,7 +63,8 @@ class AnalyticsService:
         total_orders = order_stats.get("total_orders", 0) or 0
         completed_orders = order_stats.get("completed_orders", 0) or 0
         total_revenue = float(order_stats.get("total_revenue", 0.0) or 0.0)
-        gross_profit = float(profit_row.get("gross_profit", 0.0) or 0.0)
+        total_cogs = float(profit_row.get("total_cogs", 0.0) or 0.0)
+        gross_profit = round(total_revenue - total_cogs, 2)
 
         aov = round(total_revenue / completed_orders) if completed_orders > 0 else 0
         profit_margin = round((gross_profit / total_revenue) * 100, 1) if total_revenue > 0 else 0.0

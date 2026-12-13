@@ -40,15 +40,17 @@ def get_dimensions_map() -> Dict[str, Dict[str, str]]:
         }
     }
 
-# 3 Chỉ số đo lường tài chính quan trọng nhất
+# 3 Chỉ số đo lường tài chính đồng bộ 100% với Dashboard & P&L (Doanh thu thuần và Lợi nhuận gộp = Doanh thu thuần - Giá vốn)
+_NET_ITEM_REV_EXPR = "CASE WHEN o.total_amount > 0 THEN (oi.total_price * 1.0 * o.net_amount / o.total_amount) ELSE oi.total_price END"
+
 METRICS_MAP = {
     "total_revenue": {
-        "expr": "COALESCE(SUM(oi.total_price), 0)",
-        "label": "Tổng Doanh Thu",
+        "expr": f"COALESCE(SUM({_NET_ITEM_REV_EXPR}), 0)",
+        "label": "Tổng Doanh Thu Thuần",
         "unit": "₫"
     },
     "gross_profit": {
-        "expr": "COALESCE(SUM((oi.unit_price - oi.cost_price) * oi.quantity), 0)",
+        "expr": f"COALESCE(SUM(({_NET_ITEM_REV_EXPR}) - (oi.cost_price * oi.quantity)), 0)",
         "label": "Lợi Nhuận Gộp",
         "unit": "₫"
     },

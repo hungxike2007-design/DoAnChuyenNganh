@@ -454,4 +454,44 @@ function openChangePasswordModal() {
 
 document.addEventListener('DOMContentLoaded', () => {
   renderSidebarUser();
+  // Tự động hiển thị mục "Trung Tâm Chức Năng" ở đầu thanh Sidebar trên mọi trang
+  const sidebarNav = document.querySelector('.sidebar-nav');
+  if (sidebarNav && !sidebarNav.querySelector('a[href="/frontend/index.html"]')) {
+    const isHub = window.location.pathname.endsWith('/frontend/index.html');
+    const hubGroup = document.createElement('div');
+    hubGroup.className = 'nav-group';
+    hubGroup.id = 'nav-group-hub';
+    hubGroup.innerHTML = `
+      <div class="nav-section-title"><i class="fa-solid fa-grip"></i> Tổng Hợp</div>
+      <a href="/frontend/index.html" class="nav-link${isHub ? ' active' : ''}">
+        <i class="fa-solid fa-house"></i>
+        <span>Trung Tâm Chức Năng</span>
+      </a>
+    `;
+    sidebarNav.prepend(hubGroup);
+  }
+  // Tự động chèn mục "Phân Tích Nâng Cao" vào nhóm Báo Cáo trên các trang cũ
+  const analyticsGroup = document.getElementById('nav-group-analytics');
+  if (analyticsGroup && !analyticsGroup.querySelector('a[href="/frontend/analytics/advanced-analytics.html"]')) {
+    const advLink = document.createElement('a');
+    advLink.href = '/frontend/analytics/advanced-analytics.html';
+    advLink.className = 'nav-link' + (window.location.pathname.endsWith('/advanced-analytics.html') ? ' active' : '');
+    advLink.innerHTML = '<i class="fa-solid fa-flask"></i><span>Phân Tích Nâng Cao</span>';
+    const pivotLink = analyticsGroup.querySelector('a[href="/frontend/dashboard/pivot-table.html"]');
+    if (pivotLink && pivotLink.nextSibling) {
+      analyticsGroup.insertBefore(advLink, pivotLink.nextSibling);
+    } else {
+      analyticsGroup.appendChild(advLink);
+    }
+  }
+  // Cho phép bấm vào Logo góc trên bên trái từ bất kỳ trang nào để quay về Trung Tâm Chức Năng
+  const sidebarHeader = document.querySelector('.sidebar-header');
+  if (sidebarHeader && !sidebarHeader.dataset.hubBound) {
+    sidebarHeader.dataset.hubBound = '1';
+    sidebarHeader.style.cursor = 'pointer';
+    sidebarHeader.title = 'Về Trung Tâm Chức Năng';
+    sidebarHeader.addEventListener('click', () => {
+      (window.top || window).location.href = '/frontend/index.html';
+    });
+  }
 });

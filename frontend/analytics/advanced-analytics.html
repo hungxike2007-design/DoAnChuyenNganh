@@ -1,0 +1,555 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Phân Tích Nâng Cao & Dự Báo | Revenue System & Nova AI</title>
+  <link rel="stylesheet" href="/frontend/assets/css/main.css">
+  <link rel="stylesheet" href="/frontend/dashboard/dashboard.css">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
+  <script>
+    if (!localStorage.getItem('dacn_user')) {
+      window.location.replace('/frontend/auth/login.html');
+    }
+  </script>
+  <style>
+    .adv-tabs {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-bottom: 16px;
+    }
+    .adv-tab {
+      padding: 9px 14px;
+      border-radius: 10px;
+      border: 1px solid var(--border-card);
+      background: #fff;
+      color: var(--text-secondary);
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      transition: var(--transition);
+    }
+    .adv-tab:hover { border-color: #93c5fd; color: var(--accent-primary); }
+    .adv-tab.active {
+      background: var(--accent-primary);
+      border-color: var(--accent-primary);
+      color: #fff;
+    }
+    .adv-panel { display: none; }
+    .adv-panel.active { display: block; }
+    .adv-filter-bar {
+      background: #fff;
+      border: 1px solid var(--border-card);
+      border-radius: var(--radius-md);
+      padding: 14px 16px;
+      margin-bottom: 18px;
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+      gap: 10px;
+      align-items: end;
+      box-shadow: var(--shadow-sm);
+    }
+    .adv-field label {
+      display: block;
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--text-muted);
+      margin-bottom: 4px;
+      text-transform: uppercase;
+    }
+    .adv-field select, .adv-field input {
+      width: 100%;
+      padding: 8px 10px;
+      border: 1px solid var(--border-card);
+      border-radius: 8px;
+      font-size: 13px;
+      background: #f8fafc;
+      color: var(--text-primary);
+    }
+    .adv-card {
+      background: #fff;
+      border: 1px solid var(--border-card);
+      border-radius: var(--radius-md);
+      padding: 18px 20px;
+      margin-bottom: 18px;
+      box-shadow: var(--shadow-sm);
+    }
+    .adv-card-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+      margin-bottom: 14px;
+      padding-bottom: 10px;
+      border-bottom: 1px solid var(--border-subtle);
+    }
+    .adv-card-header h3 {
+      font-size: 15px;
+      font-weight: 700;
+      color: var(--text-primary);
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .adv-grid-2 {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 16px;
+    }
+    .adv-chart-box {
+      position: relative;
+      height: 310px;
+      width: 100%;
+    }
+    .adv-badge-core {
+      display: inline-block;
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-size: 11px;
+      font-weight: 700;
+      background: #dcfce7;
+      color: #15803d;
+    }
+    .adv-badge-tail {
+      display: inline-block;
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-size: 11px;
+      font-weight: 600;
+      background: #f1f5f9;
+      color: #64748b;
+    }
+    .adv-banner-warn {
+      background: #fffbeb;
+      border: 1px solid #fde68a;
+      color: #92400e;
+      padding: 12px 14px;
+      border-radius: 10px;
+      font-size: 13px;
+      margin-bottom: 14px;
+    }
+    .adv-banner-danger {
+      background: #fef2f2;
+      border: 1px solid #fecaca;
+      color: #991b1b;
+      padding: 12px 14px;
+      border-radius: 10px;
+      font-size: 13px;
+      margin-bottom: 10px;
+    }
+    .adv-ai-box {
+      background: #eff6ff;
+      border: 1px solid #bfdbfe;
+      border-radius: 12px;
+      padding: 16px 18px;
+      margin-top: 14px;
+      font-size: 13.5px;
+      line-height: 1.65;
+      color: #1e293b;
+      display: none;
+    }
+    .adv-preset-btns {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      align-items: center;
+    }
+    @media (max-width: 900px) {
+      .adv-grid-2 { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+  <div class="app-layout">
+    <aside class="sidebar">
+      <div class="sidebar-header">
+        <div class="logo-badge"><i class="fa-solid fa-chart-simple"></i></div>
+        <div class="logo-text"><h2>REVENUE SYSTEM</h2><span>Business Portal</span></div>
+      </div>
+
+      <nav class="sidebar-nav">
+        <div class="nav-group" id="nav-group-analytics">
+          <div class="nav-section-title"><i class="fa-solid fa-chart-pie"></i> Báo Cáo & Thống Kê</div>
+          <a href="/frontend/dashboard/dashboard.html" class="nav-link"><i class="fa-solid fa-chart-line"></i><span>Tổng Quan Doanh Thu</span></a>
+          <a href="/frontend/dashboard/pivot-table.html" class="nav-link"><i class="fa-solid fa-table-cells"></i><span>Phân Tích Đa Chiều</span></a>
+          <a href="/frontend/analytics/advanced-analytics.html" class="nav-link active"><i class="fa-solid fa-flask"></i><span>Phân Tích Nâng Cao</span></a>
+          <a href="/frontend/customers/customer-rfm.html" class="nav-link"><i class="fa-solid fa-users-viewfinder"></i><span>Phân Khúc Khách Hàng</span></a>
+          <a href="/frontend/financial/pnl-report.html" class="nav-link"><i class="fa-solid fa-file-invoice-dollar"></i><span>Báo Cáo P&L</span></a>
+        </div>
+
+        <div class="nav-group" id="nav-group-operations">
+          <div class="nav-section-title" id="title-operations"><i class="fa-solid fa-cart-shopping"></i> Vận Hành & Bán Hàng</div>
+          <a href="/frontend/orders/orders.html" class="nav-link"><i class="fa-solid fa-cart-flatbed"></i><span>Quản Lý Đơn Hàng</span></a>
+          <a href="/frontend/products/products.html" class="nav-link"><i class="fa-solid fa-boxes-stacked"></i><span>Kho Hàng & Sản Phẩm</span></a>
+        </div>
+
+        <div class="nav-group" id="nav-group-ai">
+          <div class="nav-section-title"><i class="fa-solid fa-wand-magic-sparkles"></i> Trí Tuệ Nhân Tạo</div>
+          <a href="/frontend/ai/index.html" class="nav-link"><i class="fa-solid fa-brain"></i><span>NOVA AI</span></a>
+        </div>
+
+        <div class="nav-group" id="nav-group-admin" style="display:none;">
+          <div class="nav-section-title"><i class="fa-solid fa-gear"></i> Cấu Hình Hệ Thống</div>
+          <a href="/frontend/users/users.html" class="nav-link"><i class="fa-solid fa-users-gear"></i><span>Quản Trị Người Dùng</span></a>
+        </div>
+      </nav>
+
+      <div class="sidebar-footer">
+        <div class="user-snippet">
+          <div class="avatar-circle" id="sidebar-user-avatar">U</div>
+          <div class="user-meta">
+            <span class="name" id="sidebar-user-name">Đang tải...</span>
+            <span class="role" id="sidebar-user-role">USER</span>
+          </div>
+        </div>
+        <button class="btn-logout" onclick="logout()" title="Đăng xuất">
+          <i class="fa-solid fa-right-from-bracket"></i>
+        </button>
+      </div>
+    </aside>
+
+    <main class="main-wrapper">
+      <header class="top-navbar">
+        <div class="page-title">
+          <h1>Phân Tích Nâng Cao, Dự Báo & Tối Ưu Chiến Lược</h1>
+          <p>Thuật toán định lượng Python/SQL (Pareto 80/20, RFM 1–5, CLV, Apriori, Forecast 95%, Price Elasticity, What-if) kết hợp Nova AI</p>
+        </div>
+        <div class="nav-actions">
+          <button class="btn btn-secondary" onclick="exportReport('excel')"><i class="fa-solid fa-file-excel"></i> Xuất Excel</button>
+          <button class="btn btn-primary" onclick="exportReport('pdf')"><i class="fa-solid fa-file-pdf"></i> Xuất PDF</button>
+        </div>
+      </header>
+
+      <div class="content-body">
+        <!-- BỘ LỌC ĐỒNG BỘ TOÀN TRANG -->
+        <div class="adv-filter-bar">
+          <div class="adv-field">
+            <label>Từ ngày</label>
+            <input type="date" id="flt-from">
+          </div>
+          <div class="adv-field">
+            <label>Đến ngày</label>
+            <input type="date" id="flt-to">
+          </div>
+          <div class="adv-field">
+            <label>Kênh bán hàng</label>
+            <select id="flt-channel"><option value="">Tất cả kênh</option></select>
+          </div>
+          <div class="adv-field">
+            <label>Khu vực</label>
+            <select id="flt-region"><option value="">Tất cả khu vực</option></select>
+          </div>
+          <div class="adv-field">
+            <label>Nhóm hàng</label>
+            <select id="flt-category"><option value="">Tất cả danh mục</option></select>
+          </div>
+          <div class="adv-field">
+            <label>Sản phẩm</label>
+            <select id="flt-product"><option value="">Tất cả sản phẩm</option></select>
+          </div>
+          <div class="adv-field" id="flt-employee-wrap" style="display:none;">
+            <label>Nhân viên</label>
+            <select id="flt-employee"><option value="">Tất cả nhân viên</option></select>
+          </div>
+          <div class="adv-field">
+            <button class="btn btn-primary" style="width:100%;" onclick="refreshActiveTab()">
+              <i class="fa-solid fa-filter"></i> Áp Dụng Lọc
+            </button>
+          </div>
+        </div>
+
+        <!-- THANH TAB 5 PHÂN HỆ -->
+        <div class="adv-tabs" role="tablist">
+          <button class="adv-tab active" data-tab="revenue" onclick="switchAdvTab('revenue')"><i class="fa-solid fa-chart-column"></i> So Sánh Kỳ & Pareto 80/20</button>
+          <button class="adv-tab" data-tab="customers" onclick="switchAdvTab('customers')"><i class="fa-solid fa-basket-shopping"></i> RFM 1–5, CLV & Apriori</button>
+          <button class="adv-tab" data-tab="forecast" onclick="switchAdvTab('forecast')"><i class="fa-solid fa-chart-area"></i> Dự Báo Doanh Thu (CI 95%)</button>
+          <button class="adv-tab" data-tab="strategy" onclick="switchAdvTab('strategy')"><i class="fa-solid fa-sliders"></i> Co Giãn Giá, What-if & Ads</button>
+          <button class="adv-tab" data-tab="alerts" onclick="switchAdvTab('alerts')"><i class="fa-solid fa-bell"></i> Cảnh Báo & Kênh Bán</button>
+        </div>
+
+        <!-- TAB 1: SO SÁNH KỲ & PARETO 80/20 -->
+        <section id="panel-revenue" class="adv-panel active">
+          <div class="adv-card">
+            <div class="adv-card-header">
+              <h3><i class="fa-solid fa-scale-balanced"></i> So Sánh Doanh Thu Theo Kỳ (MoM / QoQ / YoY)</h3>
+              <div class="adv-preset-btns">
+                <select id="cmp-period" onchange="onCmpPeriodChange()" style="padding:7px 10px;border:1px solid var(--border-card);border-radius:8px;font-size:13px;">
+                  <option value="month">Theo Tháng</option>
+                  <option value="quarter">Theo Quý</option>
+                  <option value="year">Theo Năm</option>
+                </select>
+                <select id="cmp-year" onchange="loadPeriodComparison()" style="padding:7px 10px;border:1px solid var(--border-card);border-radius:8px;font-size:13px;"></select>
+                <select id="cmp-quarter" onchange="loadPeriodComparison()" style="display:none;padding:7px 10px;border:1px solid var(--border-card);border-radius:8px;font-size:13px;">
+                  <option value="1">Quý 1 (T1–T3)</option>
+                  <option value="2">Quý 2 (T4–T6)</option>
+                  <option value="3">Quý 3 (T7–T9)</option>
+                  <option value="4">Quý 4 (T10–T12)</option>
+                </select>
+                <select id="cmp-month" onchange="loadPeriodComparison()" style="padding:7px 10px;border:1px solid var(--border-card);border-radius:8px;font-size:13px;"></select>
+                <button class="btn btn-secondary" onclick="loadPeriodComparison()"><i class="fa-solid fa-rotate"></i> Cập nhật</button>
+              </div>
+            </div>
+            <div class="kpi-grid" id="cmp-kpi-grid"></div>
+            <div class="adv-chart-box"><canvas id="chart-monthly-trend"></canvas></div>
+          </div>
+
+          <div class="adv-card">
+            <div class="adv-card-header">
+              <h3><i class="fa-solid fa-ranking-star"></i> Phân Tích Pareto 80/20</h3>
+              <div class="adv-preset-btns">
+                <select id="pareto-entity" onchange="loadPareto()" style="padding:7px 10px;border:1px solid var(--border-card);border-radius:8px;font-size:13px;">
+                  <option value="product">Theo Sản Phẩm</option>
+                  <option value="customer">Theo Khách Hàng</option>
+                </select>
+                <button class="btn btn-primary" onclick="askNovaAi('pareto')"><i class="fa-solid fa-wand-magic-sparkles"></i> Nova AI Giải Thích</button>
+              </div>
+            </div>
+            <div id="pareto-summary" style="font-size:13.5px;color:var(--text-secondary);margin-bottom:12px;"></div>
+            <div class="adv-chart-box"><canvas id="chart-pareto"></canvas></div>
+            <div class="table-responsive" style="margin-top:16px;">
+              <table class="custom-table">
+                <thead>
+                  <tr><th>Hạng</th><th>Mã</th><th>Tên</th><th>Nhóm</th><th>Doanh Thu Thuần</th><th>Lợi Nhuận Gộp</th><th>Tỷ Trọng</th><th>Lũy Kế</th><th>Phân Loại</th></tr>
+                </thead>
+                <tbody id="pareto-tbody"></tbody>
+              </table>
+            </div>
+            <div id="ai-box-pareto" class="adv-ai-box"></div>
+          </div>
+        </section>
+
+        <!-- TAB 2: RFM 1-5, CLV & APRIORI -->
+        <section id="panel-customers" class="adv-panel">
+          <div class="kpi-grid" id="rfm-clv-kpis"></div>
+          <div class="adv-grid-2">
+            <div class="adv-card">
+              <div class="adv-card-header">
+                <h3><i class="fa-solid fa-users"></i> Phân Bổ Phân Khúc RFM (Điểm 1–5)</h3>
+              </div>
+              <div class="adv-chart-box"><canvas id="chart-rfm-segments"></canvas></div>
+            </div>
+            <div class="adv-card">
+              <div class="adv-card-header">
+                <h3><i class="fa-solid fa-gift"></i> Gợi Ý Sản Phẩm Theo Khách Hàng</h3>
+              </div>
+              <div style="display:flex;gap:8px;margin-bottom:12px;">
+                <select id="rec-customer-select" style="flex:1;padding:8px 10px;border:1px solid var(--border-card);border-radius:8px;font-size:13px;"></select>
+                <button class="btn btn-primary" onclick="loadCustomerRecommendations()">Gợi Ý</button>
+              </div>
+              <div id="rec-output" style="font-size:13px;color:var(--text-secondary);">Chọn một khách hàng để xem gợi ý bán kèm từ thuật toán Apriori.</div>
+            </div>
+          </div>
+
+          <div class="adv-card">
+            <div class="adv-card-header">
+              <h3><i class="fa-solid fa-table"></i> Bảng Chấm Điểm RFM (1–5) & Historical CLV</h3>
+            </div>
+            <div class="table-responsive">
+              <table class="custom-table">
+                <thead>
+                  <tr><th>Khách Hàng</th><th>Khu Vực</th><th>Recency</th><th>Frequency</th><th>Historical CLV</th><th>Lợi Nhuận CLV</th><th>Điểm R-F-M</th><th>Phân Khúc</th></tr>
+                </thead>
+                <tbody id="rfm-clv-tbody"></tbody>
+              </table>
+            </div>
+          </div>
+
+          <div class="adv-card">
+            <div class="adv-card-header">
+              <h3><i class="fa-solid fa-link"></i> Phân Tích Giỏ Hàng Apriori (Support / Confidence / Lift)</h3>
+              <div class="adv-preset-btns">
+                <label style="font-size:12px;">Support:</label>
+                <input type="number" id="apr-support" value="0.02" step="0.01" min="0.005" max="1" style="width:76px;padding:6px 8px;border:1px solid var(--border-card);border-radius:8px;">
+                <label style="font-size:12px;">Confidence:</label>
+                <input type="number" id="apr-confidence" value="0.15" step="0.05" min="0.05" max="1" style="width:76px;padding:6px 8px;border:1px solid var(--border-card);border-radius:8px;">
+                <button class="btn btn-primary" onclick="loadMarketBasket()">Tìm Luật Kết Hợp</button>
+              </div>
+            </div>
+            <div id="apriori-status" style="font-size:13px;color:var(--text-muted);margin-bottom:10px;"></div>
+            <div class="table-responsive">
+              <table class="custom-table">
+                <thead>
+                  <tr><th>Khi Khách Mua (Antecedent)</th><th>Gợi Ý Bán Kèm (Consequent)</th><th>Số Giỏ Chung</th><th>Support</th><th>Confidence</th><th>Lift</th></tr>
+                </thead>
+                <tbody id="apriori-tbody"></tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        <!-- TAB 3: DỰ BÁO DOANH THU -->
+        <section id="panel-forecast" class="adv-panel">
+          <div class="adv-card">
+            <div class="adv-card-header">
+              <h3><i class="fa-solid fa-chart-area"></i> Dự Báo Doanh Thu (Linear Regression + Moving Average 7 Ngày & Khoảng 95%)</h3>
+              <div class="adv-preset-btns">
+                <select id="fc-horizon" onchange="loadForecast()" style="padding:7px 10px;border:1px solid var(--border-card);border-radius:8px;font-size:13px;">
+                  <option value="7">Dự báo 7 ngày</option>
+                  <option value="14" selected>Dự báo 14 ngày</option>
+                  <option value="30">Dự báo 30 ngày</option>
+                </select>
+                <select id="fc-history" onchange="loadForecast()" style="padding:7px 10px;border:1px solid var(--border-card);border-radius:8px;font-size:13px;">
+                  <option value="90">Lịch sử 90 ngày</option>
+                  <option value="180" selected>Lịch sử 180 ngày</option>
+                  <option value="365">Lịch sử 365 ngày</option>
+                  <option value="730">Lịch sử 24 tháng</option>
+                </select>
+                <button class="btn btn-primary" onclick="askNovaAi('forecast')"><i class="fa-solid fa-wand-magic-sparkles"></i> Nova AI Phân Tích</button>
+              </div>
+            </div>
+            <div id="fc-warning" class="adv-banner-warn" style="display:none;"></div>
+            <div class="kpi-grid" id="fc-kpis"></div>
+            <div class="adv-chart-box" style="height:340px;"><canvas id="chart-forecast"></canvas></div>
+            <div class="table-responsive" style="margin-top:16px;">
+              <table class="custom-table">
+                <thead>
+                  <tr><th>Ngày Dự Báo</th><th>Dự Báo Đề Xuất</th><th>Linear Regression</th><th>Moving Average 7d</th><th>Cận Dưới 95%</th><th>Cận Trên 95%</th></tr>
+                </thead>
+                <tbody id="fc-tbody"></tbody>
+              </table>
+            </div>
+            <div id="ai-box-forecast" class="adv-ai-box"></div>
+          </div>
+        </section>
+
+        <!-- TAB 4: PRICE ELASTICITY, WHAT-IF & PHÂN BỔ ADS -->
+        <section id="panel-strategy" class="adv-panel">
+          <div class="adv-grid-2">
+            <div class="adv-card">
+              <div class="adv-card-header">
+                <h3><i class="fa-solid fa-tags"></i> Độ Co Giãn Cầu Theo Giá (Price Elasticity)</h3>
+                <button class="btn btn-secondary" onclick="loadPriceElasticity()"><i class="fa-solid fa-rotate"></i> Tính lại</button>
+              </div>
+              <div id="elasticity-content" style="font-size:13.5px;color:var(--text-secondary);">Đang tải...</div>
+            </div>
+
+            <div class="adv-card">
+              <div class="adv-card-header">
+                <h3><i class="fa-solid fa-flask-vial"></i> Mô Phỏng What-if Thay Đổi Giá</h3>
+              </div>
+              <div class="adv-preset-btns" style="margin-bottom:12px;">
+                <button class="btn btn-secondary" onclick="runWhatIf(5)">Tăng giá +5%</button>
+                <button class="btn btn-secondary" onclick="runWhatIf(-10)">Giảm giá -10%</button>
+                <input type="number" id="whatif-custom-pct" value="5" step="1" min="-50" max="100" style="width:86px;padding:8px;border:1px solid var(--border-card);border-radius:8px;">
+                <button class="btn btn-primary" onclick="runWhatIf(Number(document.getElementById('whatif-custom-pct').value))">Mô Phỏng</button>
+              </div>
+              <div id="whatif-note" style="font-size:12.5px;color:var(--text-muted);margin-bottom:10px;"></div>
+              <div class="table-responsive">
+                <table class="custom-table">
+                  <thead><tr><th>Chỉ Tiêu</th><th>Trước Mô Phỏng</th><th>Sau Mô Phỏng</th><th>Chênh Lệch</th></tr></thead>
+                  <tbody id="whatif-tbody"></tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+
+          <div class="adv-card">
+            <div class="adv-card-header">
+              <h3><i class="fa-solid fa-bullhorn"></i> Hiệu Quả Quảng Cáo & Phân Bổ Ngân Sách / Chỉ Tiêu Theo Kênh</h3>
+              <div class="adv-preset-btns">
+                <input type="number" id="ads-budget" value="20000000" step="1000000" min="0" placeholder="Ngân sách Ads (VNĐ)" style="width:155px;padding:7px 10px;border:1px solid var(--border-card);border-radius:8px;">
+                <input type="number" id="ads-target" value="150000000" step="5000000" min="0" placeholder="Chỉ tiêu DT (VNĐ)" style="width:155px;padding:7px 10px;border:1px solid var(--border-card);border-radius:8px;">
+                <select id="ads-months" style="padding:7px 10px;border:1px solid var(--border-card);border-radius:8px;">
+                  <option value="3">3 tháng gần nhất</option>
+                  <option value="6" selected>6 tháng gần nhất</option>
+                  <option value="12">12 tháng gần nhất</option>
+                </select>
+                <button class="btn btn-primary" onclick="loadBudgetAllocation()">Phân Bổ</button>
+                <button class="btn btn-secondary" onclick="askNovaAi('strategy')"><i class="fa-solid fa-wand-magic-sparkles"></i> Nova AI Tư Vấn</button>
+              </div>
+            </div>
+            <div class="adv-chart-box" style="height:260px;"><canvas id="chart-budget"></canvas></div>
+            <div class="table-responsive" style="margin-top:14px;">
+              <table class="custom-table">
+                <thead>
+                  <tr><th>Kênh Bán</th><th>DT Lịch Sử</th><th>LN Gộp</th><th>Chi Phí Ads</th><th>ROAS</th><th>Tỷ Trọng Phân Bổ</th><th>Ngân Sách Đề Xuất</th><th>Chỉ Tiêu Doanh Thu</th></tr>
+                </thead>
+                <tbody id="budget-tbody"></tbody>
+              </table>
+            </div>
+            <div id="ai-box-strategy" class="adv-ai-box"></div>
+          </div>
+        </section>
+
+        <!-- TAB 5: CẢNH BÁO NGƯỠNG & QUẢN LÝ KÊNH BÁN ĐỘNG -->
+        <section id="panel-alerts" class="adv-panel">
+          <div class="adv-grid-2">
+            <div class="adv-card">
+              <div class="adv-card-header">
+                <h3><i class="fa-solid fa-bell"></i> Cấu Hình Ngưỡng Cảnh Báo Doanh Thu & Tồn Kho</h3>
+              </div>
+              <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px;margin-bottom:14px;">
+                <div class="adv-field">
+                  <label>Kỳ theo dõi</label>
+                  <select id="alert-period" onchange="loadAlerts()">
+                    <option value="month">Tháng này</option>
+                    <option value="quarter">Quý này</option>
+                    <option value="year">Năm nay</option>
+                  </select>
+                </div>
+                <div class="adv-field">
+                  <label>Ngưỡng Doanh Thu (VNĐ)</label>
+                  <input type="number" id="alert-min-rev" min="0" step="1000000" placeholder="VD: 50000000">
+                </div>
+                <div class="adv-field">
+                  <label>Ngưỡng Tồn Kho Thấp</label>
+                  <input type="number" id="alert-low-stock" min="0" value="10">
+                </div>
+              </div>
+              <button class="btn btn-primary" onclick="saveAlertConfig()"><i class="fa-solid fa-floppy-disk"></i> Lưu Ngưỡng Cảnh Báo</button>
+              <div id="alerts-list" style="margin-top:16px;"></div>
+            </div>
+
+            <div class="adv-card">
+              <div class="adv-card-header">
+                <h3><i class="fa-solid fa-store"></i> Quản Lý Kênh Bán Hàng Động</h3>
+              </div>
+              <div id="channel-create-box" style="display:none;margin-bottom:14px;">
+                <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:8px;">
+                  <input type="text" id="ch-code" placeholder="Mã kênh (vd: lazada)" style="padding:8px;border:1px solid var(--border-card);border-radius:8px;">
+                  <input type="text" id="ch-name" placeholder="Tên kênh (vd: Lazada Mall)" style="padding:8px;border:1px solid var(--border-card);border-radius:8px;">
+                  <select id="ch-type" style="padding:8px;border:1px solid var(--border-card);border-radius:8px;">
+                    <option value="online">Online (Trực tuyến)</option>
+                    <option value="store">Cửa hàng trực tiếp</option>
+                    <option value="agency">Đại lý</option>
+                  </select>
+                  <input type="number" id="ch-comm" value="5" min="0" max="100" step="0.5" placeholder="Hoa hồng (%)" style="padding:8px;border:1px solid var(--border-card);border-radius:8px;">
+                </div>
+                <button class="btn btn-primary" onclick="createNewChannel()"><i class="fa-solid fa-plus"></i> Thêm Kênh Bán</button>
+              </div>
+              <div class="table-responsive">
+                <table class="custom-table">
+                  <thead><tr><th>Mã</th><th>Tên Kênh</th><th>Phân Loại</th><th>Phí / Chiết Khấu</th></tr></thead>
+                  <tbody id="channels-tbody"></tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+
+          <div class="adv-card">
+            <div class="adv-card-header">
+              <h3><i class="fa-solid fa-triangle-exclamation"></i> Sản Phẩm Sắp Hết Tồn Kho</h3>
+            </div>
+            <div class="table-responsive">
+              <table class="custom-table">
+                <thead><tr><th>Mã SKU</th><th>Tên Sản Phẩm</th><th>Tồn Kho Hiện Tại</th><th>Giá Bán</th></tr></thead>
+                <tbody id="low-stock-tbody"></tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+      </div>
+    </main>
+  </div>
+
+  <div id="toast-container"></div>
+  <script src="/frontend/assets/js/api.js"></script>
+  <script src="/frontend/analytics/advanced-analytics.js"></script>
+</body>
+</html>

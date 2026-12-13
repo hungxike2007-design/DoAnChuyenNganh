@@ -3,28 +3,429 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Hệ Thống Phân Tích Doanh Thu & Tối Ưu Bán Hàng - Nova AI</title>
+  <title>Trung Tâm Chức Năng | Revenue System & Nova AI</title>
   <link rel="stylesheet" href="/frontend/assets/css/main.css">
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
-</head>
-<body>
   <script>
-    // Kiểm tra xem đã đăng nhập chưa và điều hướng đúng phân quyền
-    const userStr = localStorage.getItem('dacn_user');
-    let user = null;
-    try { user = JSON.parse(userStr); } catch (e) {}
-
-    if (user) {
-      const role = (user.role || 'user').toLowerCase();
-      if (role === 'admin' || role === 'manager') {
-        window.location.replace('/frontend/dashboard/dashboard.html');
-      } else {
-        // Tài khoản User / Sales chỉ truy cập khu vực Bán hàng & Đơn hàng
-        window.location.replace('/frontend/orders/orders.html');
-      }
-    } else {
+    if (!localStorage.getItem('dacn_user')) {
       window.location.replace('/frontend/auth/login.html');
     }
+  </script>
+  <style>
+    .hub-hero {
+      background: #ffffff;
+      border: 1px solid var(--border-card);
+      border-radius: var(--radius-md);
+      padding: 20px 24px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      flex-wrap: wrap;
+      margin-bottom: 22px;
+      box-shadow: var(--shadow-sm);
+    }
+    .hub-hero h2 {
+      font-size: 18px;
+      font-weight: 700;
+      color: var(--text-primary);
+      margin-bottom: 4px;
+    }
+    .hub-hero p {
+      font-size: 13px;
+      color: var(--text-muted);
+    }
+    .hub-search {
+      position: relative;
+      min-width: 260px;
+      flex: 0 1 320px;
+    }
+    .hub-search i {
+      position: absolute;
+      left: 12px;
+      top: 50%;
+      transform: translateY(-50%);
+      color: var(--text-muted);
+      font-size: 13px;
+    }
+    .hub-search input {
+      width: 100%;
+      padding: 9px 12px 9px 34px;
+      border: 1px solid var(--border-card);
+      border-radius: 9px;
+      font-size: 13px;
+      background: #f8fafc;
+      color: var(--text-primary);
+    }
+    .hub-search input:focus {
+      background: #ffffff;
+      border-color: var(--accent-primary);
+      box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.12);
+    }
+    .hub-section {
+      margin-bottom: 24px;
+    }
+    .hub-section-title {
+      font-size: 12px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--text-muted);
+      margin-bottom: 12px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .hub-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+      gap: 14px;
+    }
+    .hub-card {
+      background: #ffffff;
+      border: 1px solid var(--border-card);
+      border-radius: var(--radius-md);
+      padding: 18px;
+      display: flex;
+      align-items: flex-start;
+      gap: 14px;
+      transition: var(--transition);
+      box-shadow: var(--shadow-sm);
+      cursor: pointer;
+    }
+    .hub-card:hover {
+      border-color: #93c5fd;
+      transform: translateY(-2px);
+      box-shadow: var(--shadow-md);
+    }
+    .hub-icon {
+      width: 42px;
+      height: 42px;
+      border-radius: 10px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 17px;
+      flex-shrink: 0;
+    }
+    .hub-icon.blue { background: #eff6ff; color: #2563eb; }
+    .hub-icon.emerald { background: #ecfdf5; color: #059669; }
+    .hub-icon.amber { background: #fffbeb; color: #d97706; }
+    .hub-icon.cyan { background: #ecfeff; color: #0891b2; }
+    .hub-icon.slate { background: #f1f5f9; color: #334155; }
+    .hub-card-body {
+      min-width: 0;
+      flex: 1;
+    }
+    .hub-card-title {
+      font-size: 14.5px;
+      font-weight: 700;
+      color: var(--text-primary);
+      margin-bottom: 4px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+    }
+    .hub-card-title .arrow {
+      font-size: 11px;
+      color: var(--text-muted);
+      opacity: 0;
+      transition: var(--transition);
+    }
+    .hub-card:hover .hub-card-title .arrow {
+      opacity: 1;
+      color: var(--accent-primary);
+    }
+    .hub-card-desc {
+      font-size: 12.5px;
+      color: var(--text-secondary);
+      line-height: 1.45;
+    }
+    .hub-empty {
+      display: none;
+      text-align: center;
+      padding: 36px 20px;
+      color: var(--text-muted);
+      background: #ffffff;
+      border: 1px dashed var(--border-card);
+      border-radius: var(--radius-md);
+    }
+  </style>
+</head>
+<body>
+  <div class="app-layout">
+    <aside class="sidebar">
+      <div class="sidebar-header">
+        <div class="logo-badge"><i class="fa-solid fa-chart-simple"></i></div>
+        <div class="logo-text"><h2>REVENUE SYSTEM</h2><span>Business Portal</span></div>
+      </div>
+
+      <nav class="sidebar-nav">
+        <div class="nav-group">
+          <div class="nav-section-title"><i class="fa-solid fa-grip"></i> Tổng Hợp</div>
+          <a href="/frontend/index.html" class="nav-link active">
+            <i class="fa-solid fa-house"></i>
+            <span>Trung Tâm Chức Năng</span>
+          </a>
+        </div>
+
+        <div class="nav-group" id="nav-group-analytics">
+          <div class="nav-section-title"><i class="fa-solid fa-chart-pie"></i> Báo Cáo & Thống Kê</div>
+          <a href="/frontend/dashboard/dashboard.html" class="nav-link"><i class="fa-solid fa-chart-line"></i><span>Tổng Quan Doanh Thu</span></a>
+          <a href="/frontend/dashboard/pivot-table.html" class="nav-link"><i class="fa-solid fa-table-cells"></i><span>Phân Tích Đa Chiều</span></a>
+          <a href="/frontend/customers/customer-rfm.html" class="nav-link"><i class="fa-solid fa-users-viewfinder"></i><span>Phân Khúc Khách Hàng</span></a>
+          <a href="/frontend/financial/pnl-report.html" class="nav-link"><i class="fa-solid fa-file-invoice-dollar"></i><span>Báo Cáo P&L</span></a>
+        </div>
+
+        <div class="nav-group" id="nav-group-operations">
+          <div class="nav-section-title" id="title-operations"><i class="fa-solid fa-cart-shopping"></i> Vận Hành & Bán Hàng</div>
+          <a href="/frontend/orders/orders.html" class="nav-link"><i class="fa-solid fa-cart-flatbed"></i><span>Quản Lý Đơn Hàng</span></a>
+          <a href="/frontend/products/products.html" class="nav-link"><i class="fa-solid fa-boxes-stacked"></i><span>Kho Hàng & Sản Phẩm</span></a>
+        </div>
+
+        <div class="nav-group" id="nav-group-ai">
+          <div class="nav-section-title"><i class="fa-solid fa-wand-magic-sparkles"></i> Trí Tuệ Nhân Tạo</div>
+          <a href="/frontend/ai/index.html" class="nav-link"><i class="fa-solid fa-brain"></i><span>NOVA AI</span></a>
+        </div>
+
+        <div class="nav-group" id="nav-group-admin" style="display:none;">
+          <div class="nav-section-title"><i class="fa-solid fa-gear"></i> Cấu Hình Hệ Thống</div>
+          <a href="/frontend/users/users.html" class="nav-link"><i class="fa-solid fa-users-gear"></i><span>Quản Trị Người Dùng</span></a>
+        </div>
+      </nav>
+
+      <div class="sidebar-footer">
+        <div class="user-snippet">
+          <div class="avatar-circle" id="sidebar-user-avatar">U</div>
+          <div class="user-meta">
+            <span class="name" id="sidebar-user-name">Đang tải...</span>
+            <span class="role" id="sidebar-user-role">USER</span>
+          </div>
+        </div>
+        <button class="btn-logout" onclick="logout()" title="Đăng xuất">
+          <i class="fa-solid fa-right-from-bracket"></i>
+        </button>
+      </div>
+    </aside>
+
+    <main class="main-wrapper">
+      <header class="top-navbar">
+        <div class="page-title">
+          <h1>Trung Tâm Chức Năng</h1>
+          <p>Chọn nhanh bất kỳ phân hệ nào trong hệ thống để bắt đầu làm việc</p>
+        </div>
+      </header>
+
+      <div class="content-body">
+        <div class="hub-hero">
+          <div>
+            <h2 id="hub-greeting">Xin chào!</h2>
+            <p>Toàn bộ chức năng được hiển thị tự động theo đúng quyền hạn tài khoản của bạn.</p>
+          </div>
+          <div class="hub-search">
+            <i class="fa-solid fa-magnifying-glass"></i>
+            <input type="text" id="hub-search-input" placeholder="Tìm nhanh chức năng (VD: đơn hàng, P&L, AI...)">
+          </div>
+        </div>
+
+        <div id="hub-sections-container"></div>
+        <div id="hub-empty-state" class="hub-empty">
+          <i class="fa-solid fa-magnifying-glass" style="font-size:22px; margin-bottom:8px; display:block;"></i>
+          Không tìm thấy chức năng phù hợp với từ khóa của bạn.
+        </div>
+      </div>
+    </main>
+  </div>
+
+  <div id="toast-container"></div>
+  <script src="/frontend/assets/js/api.js"></script>
+  <script>
+    const HUB_GROUPS = [
+      {
+        title: 'Báo Cáo & Phân Tích',
+        icon: 'fa-chart-pie',
+        items: [
+          {
+            title: 'Tổng Quan Doanh Thu',
+            desc: 'Theo dõi KPIs, biểu đồ doanh số theo ngày, tỷ trọng 4 kênh và Top sản phẩm bán chạy.',
+            href: '/frontend/dashboard/dashboard.html',
+            icon: 'fa-chart-line',
+            color: 'blue',
+            roles: ['admin', 'manager', 'sales', 'user']
+          },
+          {
+            title: 'Phân Tích Đa Chiều (Pivot)',
+            desc: 'Ghép nối chéo Kênh, Danh mục, Tỉnh thành, Tháng với bản đồ nhiệt Heatmap & Nova AI đọc vị.',
+            href: '/frontend/dashboard/pivot-table.html',
+            icon: 'fa-table-cells',
+            color: 'cyan',
+            roles: ['admin', 'manager', 'sales', 'user']
+          },
+          {
+            title: 'Phân Tích Nâng Cao & Dự Báo',
+            desc: 'So sánh kỳ YoY, Pareto 80/20, RFM 1–5, CLV, Apriori, Dự báo CI 95%, Price Elasticity, What-if & Xuất PDF/Excel.',
+            href: '/frontend/analytics/advanced-analytics.html',
+            icon: 'fa-flask',
+            color: 'blue',
+            roles: ['admin', 'manager', 'sales', 'user']
+          },
+          {
+            title: 'Phân Khúc Khách Hàng (RFM)',
+            desc: 'Phân loại khách hàng VIP, Loyal, Potential, At-Risk và theo dõi chi tiêu tích lũy.',
+            href: '/frontend/customers/customer-rfm.html',
+            icon: 'fa-users-viewfinder',
+            color: 'emerald',
+            roles: ['admin', 'manager']
+          },
+          {
+            title: 'Báo Cáo Tài Chính P&L',
+            desc: 'Tính Doanh thu, Giá vốn (COGS), Lợi nhuận gộp, cập nhật chi phí OPEX và lợi nhuận EBITDA.',
+            href: '/frontend/financial/pnl-report.html',
+            icon: 'fa-file-invoice-dollar',
+            color: 'amber',
+            roles: ['admin', 'manager', 'sales', 'user']
+          }
+        ]
+      },
+      {
+        title: 'Vận Hành & Bán Hàng',
+        icon: 'fa-cart-shopping',
+        items: [
+          {
+            title: 'Quản Lý Đơn Hàng',
+            desc: 'Tạo đơn mới, cập nhật trạng thái tự hoàn kho, xóa hàng loạt và Import đơn hàng Excel/CSV.',
+            href: '/frontend/orders/orders.html',
+            icon: 'fa-cart-flatbed',
+            color: 'blue',
+            roles: ['admin', 'manager', 'sales', 'user']
+          },
+          {
+            title: 'Kho Hàng & Sản Phẩm',
+            desc: 'Quản lý danh mục, tồn kho, giá bán cá nhân và nạp danh sách sản phẩm hàng loạt từ CSV/Excel.',
+            href: '/frontend/products/products.html',
+            icon: 'fa-boxes-stacked',
+            color: 'emerald',
+            roles: ['admin', 'manager', 'sales', 'user']
+          }
+        ]
+      },
+      {
+        title: 'Trí Tuệ Nhân Tạo — Nova AI',
+        icon: 'fa-brain',
+        items: [
+          {
+            title: 'Trợ Lý Nghiệp Vụ (Copilot)',
+            desc: 'Hỏi đáp trực tiếp số liệu doanh thu, sản phẩm bán chạy và tình hình kinh doanh thời gian thực.',
+            href: '/frontend/ai/index.html#copilot',
+            icon: 'fa-comments',
+            color: 'cyan',
+            roles: ['admin', 'manager', 'sales', 'user']
+          },
+          {
+            title: 'Kế Hoạch Doanh Thu (DSS)',
+            desc: 'Đặt mục tiêu tăng trưởng, tự động chia hạn mức 4 kênh bán và lập lộ trình hành động 4 tuần.',
+            href: '/frontend/ai/index.html#planner',
+            icon: 'fa-bullseye',
+            color: 'blue',
+            roles: ['admin', 'manager', 'sales', 'user']
+          },
+          {
+            title: 'Chiến Lược Bán Hàng & Combo',
+            desc: 'Phát hiện hàng tồn chậm, đề xuất chiến lược giá động và đóng gói combo kích cầu.',
+            href: '/frontend/ai/index.html#strategy',
+            icon: 'fa-lightbulb',
+            color: 'amber',
+            roles: ['admin', 'manager']
+          },
+          {
+            title: 'AI Marketing Studio',
+            desc: 'Chọn sản phẩm từ kho hoặc tự nhập để xuất kịch bản TikTok 30s, Facebook Ads AIDA và SEO.',
+            href: '/frontend/ai/index.html#marketing',
+            icon: 'fa-clapperboard',
+            color: 'emerald',
+            roles: ['admin', 'manager', 'sales', 'user']
+          }
+        ]
+      },
+      {
+        title: 'Cấu Hình & Quản Trị Hệ Thống',
+        icon: 'fa-gear',
+        items: [
+          {
+            title: 'Quản Trị Người Dùng',
+            desc: 'Quản lý danh sách tài khoản, phân quyền vai trò (Admin, Manager, Sales, User) và trạng thái.',
+            href: '/frontend/users/users.html',
+            icon: 'fa-users-gear',
+            color: 'slate',
+            roles: ['admin']
+          }
+        ]
+      }
+    ];
+
+    function renderHub(keyword = '') {
+      const user = typeof getUser === 'function' ? getUser() : null;
+      const role = (user?.role || 'user').toLowerCase();
+      const q = keyword.trim().toLowerCase();
+      const container = document.getElementById('hub-sections-container');
+      const emptyEl = document.getElementById('hub-empty-state');
+
+      let html = '';
+      let totalShown = 0;
+
+      HUB_GROUPS.forEach(group => {
+        const visibleItems = group.items.filter(item => {
+          if (!item.roles.includes(role)) return false;
+          if (!q) return true;
+          return (item.title + ' ' + item.desc + ' ' + group.title).toLowerCase().includes(q);
+        });
+        if (!visibleItems.length) return;
+        totalShown += visibleItems.length;
+
+        html += `
+          <section class="hub-section">
+            <div class="hub-section-title">
+              <i class="fa-solid ${group.icon}"></i> ${group.title}
+            </div>
+            <div class="hub-grid">
+              ${visibleItems.map(item => `
+                <a class="hub-card" href="${item.href}">
+                  <div class="hub-icon ${item.color}">
+                    <i class="fa-solid ${item.icon}"></i>
+                  </div>
+                  <div class="hub-card-body">
+                    <div class="hub-card-title">
+                      <span>${item.title}</span>
+                      <i class="fa-solid fa-arrow-right arrow"></i>
+                    </div>
+                    <div class="hub-card-desc">${item.desc}</div>
+                  </div>
+                </a>
+              `).join('')}
+            </div>
+          </section>
+        `;
+      });
+
+      container.innerHTML = html;
+      emptyEl.style.display = totalShown === 0 ? 'block' : 'none';
+    }
+
+    document.addEventListener('DOMContentLoaded', () => {
+      const user = typeof getUser === 'function' ? getUser() : null;
+      const greetingEl = document.getElementById('hub-greeting');
+      if (greetingEl && user) {
+        const name = user.full_name || user.fullName || user.email || 'Bạn';
+        greetingEl.textContent = `Xin chào, ${name}!`;
+      }
+      renderHub();
+
+      const searchInput = document.getElementById('hub-search-input');
+      if (searchInput) {
+        searchInput.addEventListener('input', e => renderHub(e.target.value));
+      }
+    });
   </script>
 </body>
 </html>

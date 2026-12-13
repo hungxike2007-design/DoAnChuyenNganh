@@ -721,24 +721,71 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
   .content-body { padding: 22px 20px 40px; }
 }
 @media (max-width: 680px) {
-  .app-layout { display: block; }
-  .sidebar { position: sticky; top: 0; width: 100%; height: auto; bottom: auto; z-index: 60; box-shadow: 0 2px 10px rgba(16,24,40,.08); }
-  .sidebar-header { min-height: 58px; padding: 10px 16px; border-bottom: 0; }
+  html, body { max-width: 100%; overflow-x: hidden; }
+  .app-layout { display: block; width: 100%; }
+  .sidebar { position: sticky; top: 0; width: 100%; height: auto; bottom: auto; z-index: 60; box-shadow: 0 2px 10px rgba(16,24,40,.1); }
+  .sidebar-header { min-height: 46px; padding: 8px 14px; border-bottom: 1px solid rgba(255,255,255,.08); }
+  .sidebar-header .logo-badge { width: 32px; height: 32px; font-size: 14px; border-radius: 8px; }
   .logo-text { display: block; }
-  .sidebar-nav { display: flex; flex-direction: row; overflow-x: auto; overflow-y: hidden; padding: 0 10px 8px; gap: 6px; scrollbar-width: thin; }
-  .nav-group { display: contents; }
-  .nav-section-title, .sidebar-footer, .badge-tag { display: none !important; }
-  .nav-link { flex: 0 0 auto; min-height: 38px; gap: 8px; padding: 8px 10px; white-space: nowrap; }
+  .logo-text h2 { font-size: 13.5px; line-height: 1.2; }
+  .logo-text span { font-size: 10px; }
+  .sidebar-nav { display: flex; flex-direction: row; align-items: center; overflow-x: auto; overflow-y: hidden; padding: 6px 10px; gap: 6px; -webkit-overflow-scrolling: touch; scrollbar-width: none; }
+  .sidebar-nav::-webkit-scrollbar { display: none; }
+  .sidebar-nav .nav-group { display: flex !important; flex-direction: row !important; align-items: center; gap: 6px; margin: 0 !important; flex-shrink: 0; }
+  .sidebar-nav .nav-group[style*="display: none"],
+  .sidebar-nav .nav-group[style*="display:none"] { display: none !important; }
+  .nav-section-title, .badge-tag { display: none !important; }
+  .sidebar-footer { display: flex !important; padding: 6px 14px; border-top: 1px solid rgba(255,255,255,.08); justify-content: space-between; align-items: center; gap: 8px; }
+  .sidebar-footer .avatar-circle { width: 26px; height: 26px; font-size: 11px; }
+  .sidebar-footer .user-meta .name { font-size: 12px; }
+  .sidebar-footer .user-meta .role { font-size: 10px; }
+  .nav-link { flex: 0 0 auto; min-height: 34px; gap: 6px; padding: 6px 10px; white-space: nowrap; font-size: 12.5px; }
   .nav-link span { display: inline; }
-  .nav-link i { width: 16px; }
-  .main-wrapper { margin: 0; min-height: calc(100vh - 100px); }
-  .top-navbar { position: static; align-items: flex-start; gap: 12px; flex-direction: column; padding: 16px; }
-  .page-title h1 { font-size: 18px; }
-  .nav-actions { width: 100%; flex-wrap: wrap; }
-  .content-body { padding: 16px 14px 32px; }
-  .custom-table { min-width: 620px; }
-  #toast-container { right: 12px; bottom: 12px; left: 12px; }
-  .toast { min-width: 0; }
+  .nav-link i { width: 15px; font-size: 13px; }
+  .main-wrapper { margin: 0 !important; width: 100% !important; min-height: calc(100vh - 110px); }
+  .top-navbar { position: static; align-items: flex-start; gap: 10px; flex-direction: column; padding: 14px; }
+  .page-title h1 { font-size: 17px; }
+  .page-title p { font-size: 12px; }
+  .nav-actions, .topbar-actions { width: 100%; display: flex; flex-wrap: wrap; gap: 8px; }
+  .nav-actions .btn, .topbar-actions .btn { flex: 1 1 auto; justify-content: center; min-height: 38px; font-size: 12.5px; padding: 8px 10px; }
+  .content-body { padding: 14px 12px 28px; }
+
+  /* Tự động co giãn các lưới, bộ lọc, bảng và form trên điện thoại */
+  .charts-grid, .tables-grid, .rfm-grid, .hub-grid, .pnl-grid, .pivot-controls-grid {
+    grid-template-columns: 1fr !important;
+    gap: 12px !important;
+  }
+  .filter-bar, .toolbar, .search-bar {
+    flex-direction: column !important;
+    align-items: stretch !important;
+    gap: 8px !important;
+  }
+  .filter-bar select, .filter-bar input, .hub-search {
+    width: 100% !important;
+    min-width: 0 !important;
+    max-width: 100% !important;
+  }
+  .data-table-card, .table-responsive, .pivot-table-wrapper {
+    overflow-x: auto !important;
+    -webkit-overflow-scrolling: touch;
+  }
+  .custom-table { min-width: 580px; }
+  input, select, textarea { font-size: 16px; }
+
+  /* Modal gọn vừa khung màn hình điện thoại */
+  .modal-content, .modal-card, .modal-box {
+    width: calc(100vw - 24px) !important;
+    max-width: 100% !important;
+    max-height: 90vh !important;
+    overflow-y: auto !important;
+    padding: 16px !important;
+  }
+  #toast-container { right: 10px; bottom: 10px; left: 10px; }
+  .toast { min-width: 0; font-size: 13px; }
+}
+
+@media (max-width: 420px) {
+  .kpi-grid { grid-template-columns: 1fr !important; }
 }
 
 /* Chế độ nhúng trong Nova AI Workspace (ẩn sidebar trùng lặp) */

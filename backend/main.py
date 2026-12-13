@@ -46,6 +46,7 @@ from backend.modules.orders.import_router import router as import_router
 from backend.modules.financial.financial_router import router as financial_router
 from backend.modules.audit.audit_router import router as audit_router
 from backend.modules.dashboard.pivot_router import router as pivot_router
+from backend.modules.dashboard.advanced_router import router as advanced_router
 
 
 @asynccontextmanager
@@ -98,6 +99,7 @@ app.include_router(import_router)
 app.include_router(financial_router)
 app.include_router(audit_router)
 app.include_router(pivot_router)
+app.include_router(advanced_router)
 
 # Phục vụ thư mục frontend (Cấu trúc phân hệ mới)
 frontend_dir = BASE_DIR / "frontend"
